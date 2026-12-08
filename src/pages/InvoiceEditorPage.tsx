@@ -6,11 +6,12 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input, Textarea } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
+import { Modal } from '../components/ui/Modal';
 import { IconButton } from '../components/ui/IconButton';
 import { Icon } from '../components/icons/Icon';
 import { radius, shadow } from '../theme/tokens';
 import { typography } from '../theme/typography';
-import type { Invoice, InvoiceLineItem } from '../types/monodesk';
+import type { Invoice, InvoiceLineItem, InvoicePaymentRecord } from '../types/monodesk';
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: '$',
@@ -28,10 +29,20 @@ const CURRENCY_OPTIONS = [
   { value: 'AUD', label: 'AUD (A$)' },
 ];
 
-const TEMPLATES = Array.from({ length: 20 }, (_, i) => ({
-  value: String(i + 1),
-  label: `Template ${i + 1} — ${['Studio Minimal', 'Swiss Grid', 'Editorial', 'Bold Accent'][i % 4]}`,
-}));
+const TEMPLATE_PRESETS = Array.from({ length: 20 }, (_, i) => {
+  const styles = [
+    { name: 'Studio Minimal', accent: '#1C64F5', headerBg: 'transparent', align: 'left' as const },
+    { name: 'Swiss Centered', accent: '#161616', headerBg: 'transparent', align: 'center' as const },
+    { name: 'Soft Header', accent: '#1C64F5', headerBg: '#F5F6F6', align: 'left' as const },
+    { name: 'Brand Banner', accent: '#F14E13', headerBg: '#161616', align: 'left' as const },
+  ];
+  const preset = styles[i % 4];
+  return {
+    ...preset,
+    id: i + 1,
+    name: `${preset.name} ${Math.floor(i / 4) + 1}`,
+  };
+});
 
 function generateInvoiceNumber() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -49,6 +60,44 @@ function formatDisplayDate(iso?: string) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+const ToggleSwitch: React.FC<{
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}> = ({ checked, onChange, label }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    onClick={() => onChange(!checked)}
+    style={{
+      width: 36,
+      height: 20,
+      borderRadius: 999,
+      border: 'none',
+      padding: 2,
+      backgroundColor: checked ? 'var(--blue-ribbon)' : 'var(--gray4)',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: checked ? 'flex-end' : 'flex-start',
+      cursor: 'pointer',
+      transition: 'background-color 140ms ease',
+      flexShrink: 0,
+    }}
+  >
+    <span
+      style={{
+        width: 16,
+        height: 16,
+        borderRadius: 999,
+        backgroundColor: '#FFFFFF',
+        boxShadow: '0 1px 2px rgba(0,0,0,0.18)',
+      }}
+    />
+  </button>
+);
+
 export const InvoiceEditorPage: React.FC = () => {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
@@ -56,13 +105,19 @@ export const InvoiceEditorPage: React.FC = () => {
   const invoices = useAppStore((s) => s.invoices);
   const clients = useAppStore((s) => s.clients).filter((c) => !c.archived);
   const projects = useAppStore((s) => s.projects).filter((p) => !p.archived);
+  const proposals = useAppStore((s) => s.proposals).filter((p) => !p.archived);
   const branding = useAppStore((s) => s.branding);
   const defaultCurrency = useAppStore((s) => s.defaultCurrency);
+  const defaultTaxRate = useAppStore((s) => s.defaultTaxRate);
+  const itemLibrary = useAppStore((s) => s.itemLibrary);
   const userEmail = useAppStore((s) => s.userEmail);
+
   const addInvoice = useAppStore((s) => s.addInvoice);
   const updateInvoice = useAppStore((s) => s.updateInvoice);
   const archiveInvoice = useAppStore((s) => s.archiveInvoice);
   const setDefaultCurrency = useAppStore((s) => s.setDefaultCurrency);
+  const setDefaultTaxRate = useAppStore((s) => s.setDefaultTaxRate);
+  const addToItemLibrary = useAppStore((s) => s.addToItemLibrary);
   const addToast = useAppStore((s) => s.addToast);
 
   const existing = id ? invoices.find((inv) => inv.id === id) : undefined;
@@ -73,7 +128,7 @@ export const InvoiceEditorPage: React.FC = () => {
   const [projectId, setProjectId] = useState(existing?.projectId ?? '');
   const [status, setStatus] = useState<Invoice['status']>(existing?.status ?? 'Draft');
   const [recurring, setRecurring] = useState(existing?.recurring ?? false);
-  const [templateId, setTemplateId] = useState(String(existing?.templateId ?? 1));
+  const [templateId, setTemplateId] = useState<number>(existing?.templateId ?? 1);
 
   // Billing details (From)
   const [fromEmail, setFromEmail] = useState(existing?.fromEmail ?? userEmail ?? '');
@@ -92,24 +147,56 @@ export const InvoiceEditorPage: React.FC = () => {
     existing?.issuedDate ?? new Date().toISOString().slice(0, 10)
   );
   const [dueDate, setDueDate] = useState(
-    existing?.dueDate ??
-      new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
+    existing?.dueDate ?? new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
   );
   const [currency, setCurrency] = useState(existing?.currency ?? defaultCurrency ?? 'USD');
-  const [taxRate, setTaxRate] = useState(String(existing?.taxRate ?? 0));
-  const [paymentMethod, setPaymentMethod] = useState<'Bank Transfer' | 'PayPal'>(
-    existing?.paymentMethod ?? 'Bank Transfer'
-  );
 
+  // Line items
   const [items, setItems] = useState<InvoiceLineItem[]>(
-    existing?.items ?? [{ id: 'ii_1', description: 'Untitled item', qty: 1, rate: 0 }]
+    existing?.items ?? [{ id: 'ii_1', description: 'Untitled item', details: '', qty: 1, rate: 0 }]
   );
 
+  // Discount & Tax
+  const [discountEnabled, setDiscountEnabled] = useState(existing?.discountEnabled ?? false);
+  const [discountRate, setDiscountRate] = useState(String(existing?.discountRate ?? 10));
+  const [taxEnabled, setTaxEnabled] = useState(
+    existing?.taxEnabled ?? (existing ? existing.taxRate > 0 : false)
+  );
+  const [taxRate, setTaxRate] = useState(String(existing?.taxRate ?? defaultTaxRate ?? 8));
+
+  // Part payment
+  const [partPaymentEnabled, setPartPaymentEnabled] = useState(existing?.partPaymentEnabled ?? false);
+  const [partPaymentPercent, setPartPaymentPercent] = useState(String(existing?.partPaymentPercent ?? 50));
+
+  // Payments received
+  const [paymentsReceived, setPaymentsReceived] = useState<InvoicePaymentRecord[]>(
+    existing?.paymentsReceived ?? []
+  );
+
+  // How to pay
+  const [bankTransferEnabled, setBankTransferEnabled] = useState(
+    existing?.bankTransferEnabled ?? existing?.paymentMethod === 'Bank Transfer'
+  );
+  const [bankDetails, setBankDetails] = useState(
+    existing?.bankDetails ?? 'Routing: 021000021 · Account: •••• 4821'
+  );
+  const [paypalEnabled, setPaypalEnabled] = useState(
+    existing?.paypalEnabled ?? existing?.paymentMethod === 'PayPal'
+  );
+  const [paypalEmail, setPaypalEmail] = useState(existing?.paypalEmail ?? userEmail ?? '');
+
+  // Notes & terms
+  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [terms, setTerms] = useState(existing?.terms ?? '');
+
+  // UI Popovers/Modals
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [coworkerActive, setCoworkerActive] = useState(false);
+  const [libraryModalOpen, setLibraryModalOpen] = useState(false);
+  const [proposalModalOpen, setProposalModalOpen] = useState(false);
+  const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
 
-  // Auto-populate Bill To when a client is linked
   const handleClientSelect = (nextClientId: string) => {
     setClientId(nextClientId);
     const client = clients.find((c) => c.id === nextClientId);
@@ -120,66 +207,58 @@ export const InvoiceEditorPage: React.FC = () => {
     }
   };
 
-  // Persist changes to store whenever editing an existing or newly saved invoice
-  const persistInvoice = (nextStatus?: Invoice['status'], nextRecurring?: boolean): Invoice => {
-    const payload: Omit<Invoice, 'id' | 'archived'> = {
-      clientId: clientId || clients[0]?.id || 'c1',
-      projectId: projectId || undefined,
-      title: title || number,
-      number,
-      templateId: Number(templateId) || 1,
-      status: nextStatus ?? status,
-      currency,
-      taxRate: Number(taxRate) || 0,
-      items,
-      paymentMethod,
-      issuedDate,
-      dueDate,
-      recurring: nextRecurring ?? recurring,
-      fromEmail,
-      fromPhone,
-      fromAddress,
-      billToName,
-      billToCompany,
-      billToEmail,
-      billToAddress,
-    };
+  const buildPayload = (
+    nextStatus?: Invoice['status'],
+    nextRecurring?: boolean
+  ): Omit<Invoice, 'id' | 'archived'> => ({
+    clientId: clientId || clients[0]?.id || 'c1',
+    projectId: projectId || undefined,
+    title: title || number,
+    number,
+    templateId,
+    status: nextStatus ?? status,
+    currency,
+    taxRate: taxEnabled ? Number(taxRate) || 0 : 0,
+    items,
+    paymentMethod: paypalEnabled && !bankTransferEnabled ? 'PayPal' : 'Bank Transfer',
+    issuedDate,
+    dueDate,
+    recurring: nextRecurring ?? recurring,
+    fromEmail,
+    fromPhone,
+    fromAddress,
+    billToName,
+    billToCompany,
+    billToEmail,
+    billToAddress,
+    discountEnabled,
+    discountRate: Number(discountRate) || 0,
+    taxEnabled,
+    partPaymentEnabled,
+    partPaymentPercent: Number(partPaymentPercent) || 50,
+    paymentsReceived,
+    bankTransferEnabled,
+    bankDetails,
+    paypalEnabled,
+    paypalEmail,
+    notes,
+    terms,
+  });
 
+  const persistInvoice = (nextStatus?: Invoice['status'], nextRecurring?: boolean): Invoice => {
+    const payload = buildPayload(nextStatus, nextRecurring);
     if (draftId) {
       updateInvoice(draftId, payload);
       return { ...payload, id: draftId, archived: false };
-    } else {
-      const created = addInvoice(payload);
-      setDraftId(created.id);
-      return created;
     }
+    const created = addInvoice(payload);
+    setDraftId(created.id);
+    return created;
   };
 
-  // Sync live edits if already saved in store
   useEffect(() => {
     if (!draftId) return;
-    updateInvoice(draftId, {
-      clientId: clientId || clients[0]?.id || 'c1',
-      projectId: projectId || undefined,
-      title: title || number,
-      number,
-      templateId: Number(templateId) || 1,
-      status,
-      currency,
-      taxRate: Number(taxRate) || 0,
-      items,
-      paymentMethod,
-      issuedDate,
-      dueDate,
-      recurring,
-      fromEmail,
-      fromPhone,
-      fromAddress,
-      billToName,
-      billToCompany,
-      billToEmail,
-      billToAddress,
-    });
+    updateInvoice(draftId, buildPayload());
   }, [
     draftId,
     clientId,
@@ -189,9 +268,20 @@ export const InvoiceEditorPage: React.FC = () => {
     templateId,
     status,
     currency,
+    taxEnabled,
     taxRate,
+    discountEnabled,
+    discountRate,
+    partPaymentEnabled,
+    partPaymentPercent,
+    paymentsReceived,
+    bankTransferEnabled,
+    bankDetails,
+    paypalEnabled,
+    paypalEmail,
+    notes,
+    terms,
     items,
-    paymentMethod,
     issuedDate,
     dueDate,
     recurring,
@@ -209,9 +299,18 @@ export const InvoiceEditorPage: React.FC = () => {
     () => items.reduce((sum, item) => sum + item.qty * item.rate, 0),
     [items]
   );
-  const taxNum = Number(taxRate) || 0;
-  const taxAmount = (subtotal * taxNum) / 100;
-  const total = subtotal + taxAmount;
+  const discountNum = discountEnabled ? Number(discountRate) || 0 : 0;
+  const discountAmount = (subtotal * discountNum) / 100;
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const taxNum = taxEnabled ? Number(taxRate) || 0 : 0;
+  const taxAmount = (discountedSubtotal * taxNum) / 100;
+  const total = discountedSubtotal + taxAmount;
+  const paidTotal = paymentsReceived.reduce((s, p) => s + p.amount, 0);
+  const balanceDue = Math.max(0, total - paidTotal);
+  const depositPct = partPaymentEnabled ? Number(partPaymentPercent) || 50 : 100;
+  const depositDue = (balanceDue * depositPct) / 100;
+
+  const activeTemplate = TEMPLATE_PRESETS.find((t) => t.id === templateId) ?? TEMPLATE_PRESETS[0];
 
   const updateItem = (itemId: string, patch: Partial<InvoiceLineItem>) => {
     setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, ...patch } : it)));
@@ -220,7 +319,7 @@ export const InvoiceEditorPage: React.FC = () => {
   const addItem = () => {
     setItems((prev) => [
       ...prev,
-      { id: `ii_${Date.now()}`, description: '', qty: 1, rate: 0 },
+      { id: `ii_${Date.now()}`, description: '', details: '', qty: 1, rate: 0 },
     ]);
   };
 
@@ -229,9 +328,18 @@ export const InvoiceEditorPage: React.FC = () => {
     setItems((prev) => prev.filter((it) => it.id !== itemId));
   };
 
-  const filteredProjects = clientId
-    ? projects.filter((p) => p.clientId === clientId)
-    : projects;
+  const addPaymentRecord = () => {
+    setPaymentsReceived((prev) => [
+      ...prev,
+      {
+        id: `pay_${Date.now()}`,
+        amount: Math.round(balanceDue > 0 ? balanceDue / 2 : 500),
+        date: new Date().toISOString().slice(0, 10),
+      },
+    ]);
+  };
+
+  const filteredProjects = clientId ? projects.filter((p) => p.clientId === clientId) : projects;
 
   return (
     <div
@@ -247,13 +355,7 @@ export const InvoiceEditorPage: React.FC = () => {
       }}
     >
       {/* Top-right Co-worker pill row */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          padding: '8px 18px 0',
-        }}
-      >
+      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 18px 0' }}>
         <button
           type="button"
           onClick={() => {
@@ -306,11 +408,7 @@ export const InvoiceEditorPage: React.FC = () => {
           size="md"
           leadingIcon="ArrowLeft"
           onClick={() => navigate('/invoices')}
-          style={{
-            backgroundColor: 'var(--surface-white)',
-            borderColor: 'transparent',
-            height: 40,
-          }}
+          style={{ backgroundColor: 'var(--surface-white)', borderColor: 'transparent', height: 40 }}
         >
           Invoices
         </Button>
@@ -345,11 +443,7 @@ export const InvoiceEditorPage: React.FC = () => {
 
         {/* Share Invoice Dropdown */}
         <div style={{ position: 'relative' }}>
-          <Button
-            size="md"
-            leadingIcon="Send"
-            onClick={() => setShareMenuOpen((o) => !o)}
-          >
+          <Button size="md" leadingIcon="Send" onClick={() => setShareMenuOpen((o) => !o)}>
             Share Invoice
             <Icon name="ChevronDown" size={14} />
           </Button>
@@ -444,7 +538,6 @@ export const InvoiceEditorPage: React.FC = () => {
           Repeat
         </Button>
 
-        {/* Overflow menu */}
         <div style={{ position: 'relative' }}>
           <IconButton
             icon="MoreHorizontal"
@@ -506,7 +599,7 @@ export const InvoiceEditorPage: React.FC = () => {
           flex: 1,
           minHeight: 0,
           display: 'grid',
-          gridTemplateColumns: 'minmax(270px, 300px) 1fr',
+          gridTemplateColumns: 'minmax(280px, 316px) 1fr',
           gap: 24,
           padding: '0 18px 24px',
           overflow: 'hidden',
@@ -520,9 +613,10 @@ export const InvoiceEditorPage: React.FC = () => {
             flexDirection: 'column',
             gap: 12,
             paddingRight: 4,
+            paddingBottom: 32,
           }}
         >
-          {/* Linked to */}
+          {/* 1. Linked to */}
           <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ ...typography.labelSmall }}>Linked to</div>
             <Select
@@ -545,7 +639,7 @@ export const InvoiceEditorPage: React.FC = () => {
             />
           </Card>
 
-          {/* Your business */}
+          {/* 2. Your business */}
           <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ ...typography.labelSmall }}>Your business</div>
             <div>
@@ -566,7 +660,7 @@ export const InvoiceEditorPage: React.FC = () => {
             </div>
           </Card>
 
-          {/* Billing details */}
+          {/* 3. Billing details */}
           <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ ...typography.labelSmall }}>Billing details</div>
             <Input
@@ -589,7 +683,7 @@ export const InvoiceEditorPage: React.FC = () => {
             />
           </Card>
 
-          {/* Bill to */}
+          {/* 4. Bill to */}
           <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ ...typography.labelSmall }}>Bill to</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -618,14 +712,10 @@ export const InvoiceEditorPage: React.FC = () => {
             />
           </Card>
 
-          {/* Invoice details */}
+          {/* 5. Invoice details */}
           <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ ...typography.labelSmall }}>Invoice details</div>
-            <Input
-              label="Invoice number"
-              value={number}
-              onChange={(e) => setNumber(e.target.value)}
-            />
+            <Input label="Invoice number" value={number} onChange={(e) => setNumber(e.target.value)} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <Input
                 label="Issued"
@@ -649,42 +739,335 @@ export const InvoiceEditorPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setDefaultCurrency(currency)}
-              style={{
-                border: 'none',
-                background: 'none',
-                padding: 0,
-                textAlign: 'left',
-                fontSize: 11,
-                fontWeight: 600,
-                color: 'var(--type-60)',
-                cursor: 'pointer',
-              }}
+              style={underlineLinkBtnStyle}
             >
               Save as default currency
             </button>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, paddingTop: 4 }}>
+          </Card>
+
+          {/* 6. Line items */}
+          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ ...typography.labelSmall }}>Line items</div>
+
+            {items.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  paddingBottom: 10,
+                  borderBottom: '1px solid var(--hairline)',
+                }}
+              >
+                <Input
+                  value={item.description}
+                  onChange={(e) => updateItem(item.id, { description: e.target.value })}
+                  placeholder="Item"
+                />
+                <Input
+                  value={item.details ?? ''}
+                  onChange={(e) => updateItem(item.id, { details: e.target.value })}
+                  placeholder="Description (optional)"
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '64px 1fr 28px 28px', gap: 6, alignItems: 'center' }}>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={item.qty}
+                    onChange={(e) => updateItem(item.id, { qty: Number(e.target.value) || 0 })}
+                    placeholder="Qty"
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    value={item.rate}
+                    onChange={(e) => updateItem(item.id, { rate: Number(e.target.value) || 0 })}
+                    placeholder="Rate"
+                  />
+                  <IconButton
+                    icon="Trash2"
+                    label="Delete line item"
+                    size={28}
+                    iconSize={15}
+                    disabled={items.length <= 1}
+                    onClick={() => removeItem(item.id)}
+                  />
+                  <IconButton
+                    icon="Tag"
+                    label="Save item to library"
+                    size={28}
+                    iconSize={15}
+                    onClick={() =>
+                      addToItemLibrary({
+                        name: item.description || 'Untitled item',
+                        description: item.details ?? '',
+                        rate: item.rate,
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            ))}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon="Plus"
+                onClick={addItem}
+                style={{ backgroundColor: 'var(--surface-tint)', borderColor: 'transparent' }}
+              >
+                Add line item
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon="BookOpen"
+                onClick={() => setLibraryModalOpen(true)}
+                style={{ backgroundColor: 'var(--surface-tint)', borderColor: 'transparent' }}
+              >
+                Add from library
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon="FileText"
+                onClick={() => setProposalModalOpen(true)}
+                style={{ backgroundColor: 'var(--surface-tint)', borderColor: 'transparent' }}
+              >
+                Add from proposal
+              </Button>
+            </div>
+          </Card>
+
+          {/* 7. Discount & tax */}
+          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ ...typography.labelSmall }}>Discount &amp; tax</div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ ...typography.bodySmall, fontWeight: 600 }}>Discount</span>
+              <ToggleSwitch
+                checked={discountEnabled}
+                onChange={setDiscountEnabled}
+                label="Toggle discount"
+              />
+            </div>
+            {discountEnabled && (
               <Input
-                label="Tax %"
+                label="Discount (%)"
                 type="number"
+                min={0}
+                max={100}
+                value={discountRate}
+                onChange={(e) => setDiscountRate(e.target.value)}
+              />
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ ...typography.bodySmall, fontWeight: 600 }}>Tax</span>
+              <ToggleSwitch checked={taxEnabled} onChange={setTaxEnabled} label="Toggle tax" />
+            </div>
+            {taxEnabled && (
+              <Input
+                label="Tax (%)"
+                type="number"
+                min={0}
+                max={100}
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
               />
-              <Select
-                label="Payment"
-                value={paymentMethod}
-                onChange={(v) => setPaymentMethod(v as 'Bank Transfer' | 'PayPal')}
-                options={[
-                  { value: 'Bank Transfer', label: 'Bank Transfer' },
-                  { value: 'PayPal', label: 'PayPal' },
-                ]}
+            )}
+
+            <button
+              type="button"
+              onClick={() => setDefaultTaxRate(Number(taxRate) || 0)}
+              style={underlineLinkBtnStyle}
+            >
+              Save as default tax
+            </button>
+          </Card>
+
+          {/* 8. Part payment */}
+          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ ...typography.labelSmall }}>Part payment</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ ...typography.bodySmall, fontWeight: 600 }}>
+                Bill a deposit / milestone now
+              </span>
+              <ToggleSwitch
+                checked={partPaymentEnabled}
+                onChange={setPartPaymentEnabled}
+                label="Toggle part payment"
               />
             </div>
-            <Select
-              label="Template (20)"
-              value={templateId}
-              onChange={setTemplateId}
-              options={TEMPLATES}
+            {partPaymentEnabled && (
+              <Input
+                label="Deposit (%)"
+                type="number"
+                min={1}
+                max={99}
+                value={partPaymentPercent}
+                onChange={(e) => setPartPaymentPercent(e.target.value)}
+              />
+            )}
+          </Card>
+
+          {/* 9. Payments received */}
+          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ ...typography.labelSmall }}>Payments received</div>
+            {paymentsReceived.map((pay) => (
+              <div key={pay.id} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 28px', gap: 6, alignItems: 'center' }}>
+                <Input
+                  type="number"
+                  min={0}
+                  value={pay.amount}
+                  onChange={(e) =>
+                    setPaymentsReceived((prev) =>
+                      prev.map((p) =>
+                        p.id === pay.id ? { ...p, amount: Number(e.target.value) || 0 } : p
+                      )
+                    )
+                  }
+                  placeholder="Amount"
+                />
+                <Input
+                  type="date"
+                  value={pay.date}
+                  onChange={(e) =>
+                    setPaymentsReceived((prev) =>
+                      prev.map((p) => (p.id === pay.id ? { ...p, date: e.target.value } : p))
+                    )
+                  }
+                />
+                <IconButton
+                  icon="Trash2"
+                  label="Remove payment"
+                  size={28}
+                  iconSize={14}
+                  onClick={() =>
+                    setPaymentsReceived((prev) => prev.filter((p) => p.id !== pay.id))
+                  }
+                />
+              </div>
+            ))}
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon="Plus"
+              onClick={addPaymentRecord}
+              style={{ backgroundColor: 'var(--surface-tint)', borderColor: 'transparent' }}
+            >
+              Add payment
+            </Button>
+          </Card>
+
+          {/* 10. How to pay */}
+          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ ...typography.labelSmall }}>How to pay</div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ ...typography.bodySmall, fontWeight: 600 }}>Bank transfer</span>
+              <ToggleSwitch
+                checked={bankTransferEnabled}
+                onChange={setBankTransferEnabled}
+                label="Toggle bank transfer"
+              />
+            </div>
+            {bankTransferEnabled && (
+              <Input
+                value={bankDetails}
+                onChange={(e) => setBankDetails(e.target.value)}
+                placeholder="Bank / routing / IBAN"
+              />
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ ...typography.bodySmall, fontWeight: 600 }}>PayPal</span>
+              <ToggleSwitch
+                checked={paypalEnabled}
+                onChange={setPaypalEnabled}
+                label="Toggle PayPal"
+              />
+            </div>
+            {paypalEnabled && (
+              <Input
+                type="email"
+                value={paypalEmail}
+                onChange={(e) => setPaypalEmail(e.target.value)}
+                placeholder="PayPal email or @handle"
+              />
+            )}
+          </Card>
+
+          {/* 11. Notes & terms */}
+          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ ...typography.labelSmall }}>Notes &amp; terms</div>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Notes shown on the invoice (thanks, payment window, etc.)"
+              style={{ minHeight: 72 }}
             />
+            <Textarea
+              value={terms}
+              onChange={(e) => setTerms(e.target.value)}
+              placeholder="Terms (late fees, invoice number with payment, etc.)"
+              style={{ minHeight: 72 }}
+            />
+          </Card>
+
+          {/* 12. Design */}
+          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ ...typography.labelSmall }}>Design</div>
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon="LayoutGrid"
+                onClick={() => setTemplatesModalOpen(true)}
+                style={{ backgroundColor: 'var(--surface-tint)', borderColor: 'transparent', height: 28 }}
+              >
+                Browse all
+              </Button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+              {TEMPLATE_PRESETS.slice(0, 3).map((tpl) => {
+                const isSelected = templateId === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => setTemplateId(tpl.id)}
+                    aria-label={`Select ${tpl.name}`}
+                    style={{
+                      height: 96,
+                      borderRadius: radius.xs,
+                      border: isSelected ? '1.5px solid var(--blue-ribbon)' : '1px solid var(--hairline)',
+                      backgroundColor: 'var(--surface-white)',
+                      padding: 6,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: 14,
+                        borderRadius: 3,
+                        backgroundColor: tpl.headerBg === 'transparent' ? 'var(--surface-tint)' : tpl.headerBg,
+                      }}
+                    />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div style={{ height: 3, width: '70%', backgroundColor: 'var(--surface-tint)', borderRadius: 2 }} />
+                      <div style={{ height: 3, width: '90%', backgroundColor: 'var(--surface-tint)', borderRadius: 2 }} />
+                      <div style={{ height: 3, width: '50%', backgroundColor: tpl.accent, borderRadius: 2, opacity: 0.7 }} />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </Card>
         </aside>
 
@@ -717,22 +1100,36 @@ export const InvoiceEditorPage: React.FC = () => {
               <div
                 style={{
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
+                  justifyContent: activeTemplate.align === 'center' ? 'center' : 'space-between',
+                  flexDirection: activeTemplate.align === 'center' ? 'column' : 'row',
+                  alignItems: activeTemplate.align === 'center' ? 'center' : 'flex-start',
+                  textAlign: activeTemplate.align === 'center' ? 'center' : 'left',
                   gap: 16,
                   marginBottom: 40,
+                  padding: activeTemplate.headerBg !== 'transparent' ? 18 : 0,
+                  borderRadius: activeTemplate.headerBg !== 'transparent' ? radius.xs : 0,
+                  backgroundColor: activeTemplate.headerBg,
+                  color: activeTemplate.headerBg === '#161616' ? '#FFFFFF' : 'var(--type)',
                 }}
               >
-                <div style={{ ...typography.h3, color: branding.brandColor || 'var(--type)' }}>
+                <div
+                  style={{
+                    ...typography.h3,
+                    color:
+                      activeTemplate.headerBg === '#161616'
+                        ? '#FFFFFF'
+                        : branding.brandColor || activeTemplate.accent,
+                  }}
+                >
                   {branding.workspaceName || 'Personal'}
                 </div>
-                <div style={{ textAlign: 'right' }}>
+                <div style={{ textAlign: activeTemplate.align === 'center' ? 'center' : 'right' }}>
                   <div
                     style={{
                       fontSize: 11,
                       fontWeight: 600,
                       letterSpacing: '0.18em',
-                      color: 'var(--type-40)',
+                      opacity: 0.6,
                       marginBottom: 6,
                     }}
                   >
@@ -799,7 +1196,7 @@ export const InvoiceEditorPage: React.FC = () => {
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: '1fr 64px 88px 92px 24px',
+                    gridTemplateColumns: '1fr 64px 88px 92px',
                     gap: 8,
                     paddingBottom: 8,
                     borderBottom: '1px solid var(--hairline)',
@@ -813,7 +1210,6 @@ export const InvoiceEditorPage: React.FC = () => {
                   <span style={{ textAlign: 'right' }}>QTY</span>
                   <span style={{ textAlign: 'right' }}>RATE</span>
                   <span style={{ textAlign: 'right' }}>AMOUNT</span>
-                  <span />
                 </div>
 
                 {items.map((item) => {
@@ -823,87 +1219,39 @@ export const InvoiceEditorPage: React.FC = () => {
                       key={item.id}
                       style={{
                         display: 'grid',
-                        gridTemplateColumns: '1fr 64px 88px 92px 24px',
+                        gridTemplateColumns: '1fr 64px 88px 92px',
                         gap: 8,
-                        alignItems: 'center',
+                        alignItems: 'start',
                         padding: '10px 0',
                         borderBottom: '1px solid var(--hairline)',
                       }}
                     >
-                      <input
-                        value={item.description}
-                        onChange={(e) => updateItem(item.id, { description: e.target.value })}
-                        placeholder="Item description"
-                        style={paperInputStyle}
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        value={item.qty}
-                        onChange={(e) => updateItem(item.id, { qty: Number(e.target.value) || 0 })}
-                        style={{ ...paperInputStyle, textAlign: 'right', fontFamily: 'var(--font-mono)' }}
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        value={item.rate}
-                        onChange={(e) => updateItem(item.id, { rate: Number(e.target.value) || 0 })}
-                        style={{ ...paperInputStyle, textAlign: 'right', fontFamily: 'var(--font-mono)' }}
-                      />
-                      <div style={{ textAlign: 'right', ...typography.monoSmall, fontWeight: 600 }}>
-                        {symbol}
-                        {amount.toLocaleString()}
+                      <div>
+                        <div style={{ ...typography.bodySmall, fontWeight: 600 }}>
+                          {item.description || 'Untitled item'}
+                        </div>
+                        {item.details && (
+                          <div style={{ ...typography.captionSmall, marginTop: 2 }}>{item.details}</div>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        aria-label="Remove line item"
-                        onClick={() => removeItem(item.id)}
-                        disabled={items.length <= 1}
-                        style={{
-                          border: 'none',
-                          background: 'none',
-                          color: 'var(--type-40)',
-                          cursor: items.length <= 1 ? 'default' : 'pointer',
-                          opacity: items.length <= 1 ? 0.2 : 0.8,
-                          padding: 0,
-                          display: 'flex',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Icon name="X" size={13} />
-                      </button>
+                      <div style={{ textAlign: 'right', ...typography.monoSmall }}>{item.qty}</div>
+                      <div style={{ textAlign: 'right', ...typography.monoSmall }}>
+                        {symbol}{item.rate.toLocaleString()}
+                      </div>
+                      <div style={{ textAlign: 'right', ...typography.monoSmall, fontWeight: 600 }}>
+                        {symbol}{amount.toLocaleString()}
+                      </div>
                     </div>
                   );
                 })}
-
-                <button
-                  type="button"
-                  onClick={addItem}
-                  style={{
-                    marginTop: 10,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    border: 'none',
-                    background: 'none',
-                    padding: '4px 0',
-                    color: 'var(--blue-ribbon)',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Icon name="Plus" size={14} />
-                  Add line item
-                </button>
               </div>
 
               {/* Totals */}
               <div
                 style={{
-                  marginTop: 24,
+                  marginTop: 20,
                   marginLeft: 'auto',
-                  maxWidth: 260,
+                  maxWidth: 270,
                   borderTop: '2px solid var(--type)',
                   paddingTop: 12,
                   display: 'flex',
@@ -911,21 +1259,29 @@ export const InvoiceEditorPage: React.FC = () => {
                   gap: 6,
                 }}
               >
+                {(discountNum > 0 || taxNum > 0 || paidTotal > 0) && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', ...typography.bodySmall, color: 'var(--type-60)' }}>
+                    <span>Subtotal</span>
+                    <span style={{ fontFamily: 'var(--font-mono)' }}>
+                      {symbol}{subtotal.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+                {discountNum > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', ...typography.bodySmall, color: 'var(--type-60)' }}>
+                    <span>Discount ({discountNum}%)</span>
+                    <span style={{ fontFamily: 'var(--font-mono)' }}>
+                      -{symbol}{discountAmount.toLocaleString()}
+                    </span>
+                  </div>
+                )}
                 {taxNum > 0 && (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', ...typography.bodySmall, color: 'var(--type-60)' }}>
-                      <span>Subtotal</span>
-                      <span style={{ fontFamily: 'var(--font-mono)' }}>
-                        {symbol}{subtotal.toLocaleString()}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', ...typography.bodySmall, color: 'var(--type-60)' }}>
-                      <span>Tax ({taxNum}%)</span>
-                      <span style={{ fontFamily: 'var(--font-mono)' }}>
-                        {symbol}{taxAmount.toLocaleString()}
-                      </span>
-                    </div>
-                  </>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', ...typography.bodySmall, color: 'var(--type-60)' }}>
+                    <span>Tax ({taxNum}%)</span>
+                    <span style={{ fontFamily: 'var(--font-mono)' }}>
+                      {symbol}{taxAmount.toLocaleString()}
+                    </span>
+                  </div>
                 )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                   <span style={{ ...typography.h4 }}>Total</span>
@@ -933,21 +1289,89 @@ export const InvoiceEditorPage: React.FC = () => {
                     {symbol}{total.toLocaleString()}
                   </span>
                 </div>
+                {paidTotal > 0 && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', ...typography.bodySmall, color: 'var(--fun-green)' }}>
+                      <span>Payments received</span>
+                      <span style={{ fontFamily: 'var(--font-mono)' }}>
+                        -{symbol}{paidTotal.toLocaleString()}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', ...typography.labelSmall, paddingTop: 4 }}>
+                      <span>Balance due</span>
+                      <span style={{ fontFamily: 'var(--font-mono)' }}>
+                        {symbol}{balanceDue.toLocaleString()}
+                      </span>
+                    </div>
+                  </>
+                )}
+                {partPaymentEnabled && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      marginTop: 4,
+                      padding: '6px 8px',
+                      borderRadius: 6,
+                      backgroundColor: 'var(--surface-tint)',
+                      ...typography.labelSmall,
+                    }}
+                  >
+                    <span>Deposit due ({depositPct}%)</span>
+                    <span style={{ fontFamily: 'var(--font-mono)' }}>
+                      {symbol}{depositDue.toLocaleString()}
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {/* How to pay / Notes / Terms on Paper */}
+              {(bankTransferEnabled || paypalEnabled || notes || terms) && (
+                <div
+                  style={{
+                    marginTop: 32,
+                    paddingTop: 16,
+                    borderTop: '1px solid var(--hairline)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  {bankTransferEnabled && (
+                    <div style={{ ...typography.caption }}>
+                      <strong>Bank transfer:</strong> {bankDetails}
+                    </div>
+                  )}
+                  {paypalEnabled && (
+                    <div style={{ ...typography.caption }}>
+                      <strong>PayPal:</strong> {paypalEmail}
+                    </div>
+                  )}
+                  {notes && (
+                    <div style={{ ...typography.caption, whiteSpace: 'pre-line' }}>
+                      <strong>Notes:</strong> {notes}
+                    </div>
+                  )}
+                  {terms && (
+                    <div style={{ ...typography.caption, whiteSpace: 'pre-line' }}>
+                      <strong>Terms:</strong> {terms}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Paper Footer */}
             <div
               style={{
                 display: 'flex',
-                justifyContent: 'space-between',
+                justifyContent: 'flex-end',
                 alignItems: 'center',
                 paddingTop: 32,
                 fontSize: 11,
                 color: 'var(--type-40)',
               }}
             >
-              <span>Payment: {paymentMethod}</span>
               <span>
                 Made with <strong style={{ color: 'var(--type)' }}>MonoDesk</strong>
               </span>
@@ -955,6 +1379,147 @@ export const InvoiceEditorPage: React.FC = () => {
           </div>
         </section>
       </div>
+
+      {/* Add from library Modal */}
+      <Modal open={libraryModalOpen} onClose={() => setLibraryModalOpen(false)} title="Item Library" maxWidth={480}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {itemLibrary.map((lib) => (
+            <button
+              key={lib.id}
+              type="button"
+              onClick={() => {
+                setItems((prev) => [
+                  ...prev,
+                  {
+                    id: `ii_${Date.now()}`,
+                    description: lib.name,
+                    details: lib.description,
+                    qty: 1,
+                    rate: lib.rate,
+                  },
+                ]);
+                setLibraryModalOpen(false);
+                addToast(`Added "${lib.name}"`, 'success');
+              }}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '10px 12px',
+                borderRadius: radius.xs,
+                border: 'none',
+                backgroundColor: 'var(--surface-tint)',
+                color: 'var(--type)',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <div>
+                <div style={{ ...typography.bodyMedium }}>{lib.name}</div>
+                <div style={{ ...typography.captionSmall }}>{lib.description}</div>
+              </div>
+              <span style={{ ...typography.monoSmall }}>
+                {symbol}{lib.rate.toLocaleString()}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Modal>
+
+      {/* Add from proposal Modal */}
+      <Modal open={proposalModalOpen} onClose={() => setProposalModalOpen(false)} title="Import from Proposal" maxWidth={480}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {proposals.map((prop) => {
+            const propTotal = prop.services.reduce((s, sv) => s + sv.price, 0);
+            return (
+              <button
+                key={prop.id}
+                type="button"
+                onClick={() => {
+                  const imported: InvoiceLineItem[] = prop.services.map((sv, idx) => ({
+                    id: `ii_${Date.now()}_${idx}`,
+                    description: sv.name,
+                    details: sv.description,
+                    qty: 1,
+                    rate: sv.price,
+                  }));
+                  setItems((prev) => [...prev, ...imported]);
+                  setProposalModalOpen(false);
+                  addToast(`Imported ${imported.length} items from ${prop.number}`, 'success');
+                }}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '10px 12px',
+                  borderRadius: radius.xs,
+                  border: 'none',
+                  backgroundColor: 'var(--surface-tint)',
+                  color: 'var(--type)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
+              >
+                <div>
+                  <div style={{ ...typography.bodyMedium }}>{prop.title}</div>
+                  <div style={{ ...typography.captionSmall }}>
+                    {prop.number} · {prop.services.length} services
+                  </div>
+                </div>
+                <span style={{ ...typography.monoSmall }}>
+                  {symbol}{propTotal.toLocaleString()}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
+
+      {/* Browse all 20 templates Modal */}
+      <Modal
+        open={templatesModalOpen}
+        onClose={() => setTemplatesModalOpen(false)}
+        title="Invoice Templates (20)"
+        maxWidth={680}
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 10 }}>
+          {TEMPLATE_PRESETS.map((tpl) => {
+            const isSel = templateId === tpl.id;
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => {
+                  setTemplateId(tpl.id);
+                  setTemplatesModalOpen(false);
+                }}
+                style={{
+                  padding: 10,
+                  borderRadius: radius.lg,
+                  border: isSel ? '1.5px solid var(--blue-ribbon)' : '1px solid var(--hairline)',
+                  backgroundColor: 'var(--surface-subtle)',
+                  color: 'var(--type)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div
+                  style={{
+                    height: 16,
+                    borderRadius: 4,
+                    backgroundColor: tpl.headerBg === 'transparent' ? 'var(--surface-tint)' : tpl.headerBg,
+                  }}
+                />
+                <div style={{ fontSize: 12, fontWeight: 600 }}>{tpl.name}</div>
+                <div style={{ fontSize: 10, color: 'var(--type-60)' }}>Template #{tpl.id}</div>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
     </div>
   );
 };
@@ -975,13 +1540,14 @@ const menuBtnStyle: React.CSSProperties = {
   textAlign: 'left',
 };
 
-const paperInputStyle: React.CSSProperties = {
-  width: '100%',
+const underlineLinkBtnStyle: React.CSSProperties = {
   border: 'none',
-  outline: 'none',
-  backgroundColor: 'transparent',
-  color: 'var(--type)',
-  fontSize: 13,
-  fontWeight: 500,
-  padding: '2px 0',
+  background: 'none',
+  padding: 0,
+  textAlign: 'left',
+  fontSize: 11,
+  fontWeight: 600,
+  color: 'var(--type-60)',
+  textDecoration: 'underline',
+  cursor: 'pointer',
 };

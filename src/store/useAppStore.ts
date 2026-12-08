@@ -55,6 +55,8 @@ interface AppState {
   features: FeatureFlags;
   branding: WorkspaceBranding;
   defaultCurrency: string;
+  defaultTaxRate: number;
+  itemLibrary: { id: string; name: string; description: string; rate: number }[];
 
   // Global Chrome
   commandPaletteOpen: boolean;
@@ -127,6 +129,8 @@ interface AppState {
   updateInvoiceStatus: (id: string, status: InvoiceStatus) => void;
   archiveInvoice: (id: string, archived?: boolean) => void;
   setDefaultCurrency: (currency: string) => void;
+  setDefaultTaxRate: (rate: number) => void;
+  addToItemLibrary: (item: { name: string; description: string; rate: number }) => void;
 
   // Meetings
   addMeeting: (meeting: Omit<Meeting, 'id' | 'archived'>) => void;
@@ -163,6 +167,12 @@ export const useAppStore = create<AppState>()(
       features: initialFeatures,
       branding: initialBranding,
       defaultCurrency: 'USD',
+      defaultTaxRate: 8,
+      itemLibrary: [
+        { id: 'lib1', name: 'Brand Identity System', description: 'Logo suite, typography, color & guidelines', rate: 4800 },
+        { id: 'lib2', name: 'Web Design & Build', description: 'Responsive marketing site in React/Framer', rate: 6500 },
+        { id: 'lib3', name: 'Design Retainer (Monthly)', description: 'Ongoing product & creative direction', rate: 3200 },
+      ],
 
       commandPaletteOpen: false,
       shortcutsOpen: false,
@@ -436,6 +446,21 @@ export const useAppStore = create<AppState>()(
       setDefaultCurrency: (currency) => {
         set({ defaultCurrency: currency });
         get().addToast(`Default currency saved (${currency})`, 'success');
+      },
+
+      setDefaultTaxRate: (rate) => {
+        set({ defaultTaxRate: rate });
+        get().addToast(`Default tax saved (${rate}%)`, 'success');
+      },
+
+      addToItemLibrary: (item) => {
+        set((s) => ({
+          itemLibrary: [
+            { id: uid('lib'), name: item.name, description: item.description, rate: item.rate },
+            ...s.itemLibrary,
+          ],
+        }));
+        get().addToast(`Saved "${item.name || 'Item'}" to library`, 'success');
       },
 
       addMeeting: (meetingData) => {

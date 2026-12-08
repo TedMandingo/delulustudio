@@ -124,8 +124,16 @@ export type InvoiceStatus = 'Draft' | 'Sent' | 'Paid';
 export interface InvoiceLineItem {
   id: string;
   description: string;
+  details?: string;
   qty: number;
   rate: number;
+}
+
+export interface InvoicePaymentRecord {
+  id: string;
+  amount: number;
+  date: string;
+  note?: string;
 }
 
 export interface Invoice {
@@ -151,6 +159,18 @@ export interface Invoice {
   billToCompany?: string;
   billToEmail?: string;
   billToAddress?: string;
+  discountEnabled?: boolean;
+  discountRate?: number;
+  taxEnabled?: boolean;
+  partPaymentEnabled?: boolean;
+  partPaymentPercent?: number;
+  paymentsReceived?: InvoicePaymentRecord[];
+  bankTransferEnabled?: boolean;
+  bankDetails?: string;
+  paypalEnabled?: boolean;
+  paypalEmail?: string;
+  notes?: string;
+  terms?: string;
 }
 
 export interface Meeting {
