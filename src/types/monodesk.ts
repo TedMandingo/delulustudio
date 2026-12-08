@@ -1,0 +1,235 @@
+export type ThemeMode = 'light' | 'dark';
+export type PlanTier = 'Free' | 'Core' | 'Pro';
+
+export interface FeatureFlags {
+  leads: boolean;
+  proposals: boolean;
+  research: boolean;
+  meetings: boolean;
+  discover: boolean;
+  coworker: boolean;
+}
+
+export interface WorkspaceBranding {
+  workspaceName: string;
+  primaryFont: string;
+  headingFont: string;
+  brandColor: string;
+  accentColor: string;
+  logoText: string;
+}
+
+export interface Client {
+  id: string;
+  name: string;
+  website: string;
+  industry: string;
+  contactName: string;
+  contactEmail: string;
+  avatarColor: string;
+  addedAt: string;
+  archived: boolean;
+  preferences: string;
+}
+
+export type LeadStage = 'New' | 'Qualified' | 'Proposal Sent' | 'Negotiating' | 'Won' | 'Lost';
+
+export interface Lead {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  value: number;
+  stage: LeadStage;
+  source: string;
+  updatedAt: string;
+  archived: boolean;
+}
+
+export type ProjectStatus = 'Active' | 'In Review' | 'On Hold' | 'Completed';
+
+export interface ProjectFile {
+  id: string;
+  name: string;
+  size: string;
+  uploadedAt: string;
+}
+
+export interface Project {
+  id: string;
+  clientId: string;
+  name: string;
+  status: ProjectStatus;
+  statusColor: string;
+  dueDate: string;
+  budget: number;
+  archived: boolean;
+  files: ProjectFile[];
+}
+
+export type TaskStatus = 'Todo' | 'In Progress' | 'Review' | 'Done';
+export type WeekDay = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
+
+export interface Task {
+  id: string;
+  projectId: string;
+  title: string;
+  status: TaskStatus;
+  assignee: string;
+  dueDate: string;
+  labels: string[];
+  trackedMinutes: number;
+  plannedDay?: WeekDay;
+  scheduledTime?: string;
+  isTodayFocus?: boolean;
+}
+
+export interface TimeEntry {
+  id: string;
+  taskId: string;
+  projectId: string;
+  day: WeekDay;
+  minutes: number;
+  note: string;
+}
+
+export type ProposalStatus = 'Draft' | 'Sent' | 'Opened' | 'Signed';
+
+export interface ProposalServiceItem {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+}
+
+export interface Proposal {
+  id: string;
+  clientId: string;
+  title: string;
+  number: string;
+  status: ProposalStatus;
+  openedCount: number;
+  lastOpenedAt?: string;
+  currency: string;
+  positioning: string;
+  services: ProposalServiceItem[];
+  terms: string;
+  signedBy?: string;
+  signedAt?: string;
+  archived: boolean;
+}
+
+export type InvoiceStatus = 'Draft' | 'Sent' | 'Paid';
+
+export interface InvoiceLineItem {
+  id: string;
+  description: string;
+  qty: number;
+  rate: number;
+}
+
+export interface Invoice {
+  id: string;
+  clientId: string;
+  projectId?: string;
+  number: string;
+  templateId: number;
+  status: InvoiceStatus;
+  currency: string;
+  taxRate: number;
+  items: InvoiceLineItem[];
+  paymentMethod: 'Bank Transfer' | 'PayPal';
+  dueDate: string;
+  recurring: boolean;
+  archived: boolean;
+}
+
+export interface Meeting {
+  id: string;
+  title: string;
+  clientId: string;
+  date: string;
+  time: string;
+  agenda: string[];
+  notes: string;
+  recap: string;
+  archived: boolean;
+}
+
+export interface ResearchReport {
+  id: string;
+  businessName: string;
+  url: string;
+  createdAt: string;
+  brandSummary: string;
+  marketSummary: string;
+  competitors: string[];
+  archived: boolean;
+}
+
+export type UpdateTemplateType = 'kickoff' | 'status' | 'milestone' | 'nudge' | 'freeform';
+
+export interface ClientUpdate {
+  id: string;
+  projectId: string;
+  clientId: string;
+  template: UpdateTemplateType;
+  subject: string;
+  body: string;
+  sentAt: string;
+}
+
+export interface PortalMilestone {
+  id: string;
+  title: string;
+  status: 'Pending' | 'Approved' | 'Changes Requested';
+}
+
+export interface PortalFeedback {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ClientPortal {
+  id: string;
+  clientId: string;
+  projectId: string;
+  slug: string;
+  welcomeNote: string;
+  milestones: PortalMilestone[];
+  feedback: PortalFeedback[];
+}
+
+export interface DiscoveryData {
+  positioning: string;
+  services: string[];
+  idealClients: string;
+  exclusions: string;
+  experienceYears: string;
+  meetingHost: string;
+  completed: boolean;
+}
+
+export interface AgentToolCall {
+  id: string;
+  name: string;
+  label: string;
+  resultCount: number;
+}
+
+export interface AgentMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  toolCalls?: AgentToolCall[];
+  createdAt: string;
+}
+
+export interface ActivityEvent {
+  id: string;
+  text: string;
+  timeAgo: string;
+  route: string;
+}

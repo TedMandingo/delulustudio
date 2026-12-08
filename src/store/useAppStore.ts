@@ -1,0 +1,578 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type {
+  ActivityEvent,
+  AgentMessage,
+  Client,
+  ClientPortal,
+  ClientUpdate,
+  DiscoveryData,
+  FeatureFlags,
+  Invoice,
+  InvoiceStatus,
+  Lead,
+  LeadStage,
+  Meeting,
+  PlanTier,
+  Project,
+  Proposal,
+  ResearchReport,
+  Task,
+  TaskStatus,
+  ThemeMode,
+  TimeEntry,
+  WeekDay,
+  WorkspaceBranding,
+} from '../types/monodesk';
+import type { ToastItem } from '../components/ui/Toast';
+import {
+  initialActivity,
+  initialAgentMessages,
+  initialBranding,
+  initialClients,
+  initialDiscovery,
+  initialFeatures,
+  initialInvoices,
+  initialLeads,
+  initialMeetings,
+  initialPortals,
+  initialProjects,
+  initialProposals,
+  initialResearch,
+  initialTasks,
+  initialTimeEntries,
+  initialUpdates,
+} from './seedData';
+
+interface AppState {
+  // Auth & Shell
+  isAuthenticated: boolean;
+  userName: string;
+  userEmail: string;
+  themeMode: ThemeMode;
+  sidebarCompact: boolean;
+  plan: PlanTier;
+  features: FeatureFlags;
+  branding: WorkspaceBranding;
+
+  // Global Chrome
+  commandPaletteOpen: boolean;
+  shortcutsOpen: boolean;
+  toasts: ToastItem[];
+  runningTaskId: string | null;
+  timerStartedAt: number | null;
+  timerAccumulatedSeconds: number;
+
+  // Domain Data
+  clients: Client[];
+  leads: Lead[];
+  projects: Project[];
+  tasks: Task[];
+  timeEntries: TimeEntry[];
+  proposals: Proposal[];
+  invoices: Invoice[];
+  meetings: Meeting[];
+  researchReports: ResearchReport[];
+  clientUpdates: ClientUpdate[];
+  clientPortals: ClientPortal[];
+  discovery: DiscoveryData;
+  agentMessages: AgentMessage[];
+  activity: ActivityEvent[];
+
+  // Actions
+  login: (email: string) => void;
+  logout: () => void;
+  toggleTheme: () => void;
+  setSidebarCompact: (compact: boolean) => void;
+  setPlan: (plan: PlanTier) => void;
+  toggleFeature: (key: keyof FeatureFlags) => void;
+  updateBranding: (patch: Partial<WorkspaceBranding>) => void;
+
+  setCommandPaletteOpen: (open: boolean) => void;
+  setShortcutsOpen: (open: boolean) => void;
+  addToast: (message: string, tone?: ToastItem['tone']) => void;
+  dismissToast: (id: string) => void;
+
+  // Timer
+  startTimer: (taskId: string) => void;
+  stopTimer: () => void;
+
+  // Clients
+  addClient: (client: Omit<Client, 'id' | 'addedAt' | 'archived'>) => Client;
+  archiveClient: (id: string, archived?: boolean) => void;
+
+  // Leads
+  addLead: (lead: Omit<Lead, 'id' | 'updatedAt' | 'archived'>) => void;
+  moveLeadStage: (id: string, stage: LeadStage) => void;
+  convertLeadToClientAndProject: (leadId: string) => { clientId: string; projectId: string } | null;
+
+  // Projects & Tasks
+  addProject: (project: Omit<Project, 'id' | 'archived' | 'files'>) => Project;
+  archiveProject: (id: string, archived?: boolean) => void;
+  addTask: (task: Omit<Task, 'id' | 'trackedMinutes'>) => void;
+  updateTaskStatus: (taskId: string, status: TaskStatus) => void;
+  setTaskPlannedDay: (taskId: string, day: WeekDay) => void;
+
+  // Time Tracking
+  upsertTimeEntry: (taskId: string, projectId: string, day: WeekDay, minutes: number) => void;
+
+  // Proposals
+  addProposal: (proposal: Omit<Proposal, 'id' | 'openedCount' | 'archived'>) => void;
+  signProposal: (id: string, signedBy: string) => void;
+
+  // Invoices
+  addInvoice: (invoice: Omit<Invoice, 'id' | 'archived'>) => void;
+  updateInvoiceStatus: (id: string, status: InvoiceStatus) => void;
+
+  // Meetings
+  addMeeting: (meeting: Omit<Meeting, 'id' | 'archived'>) => void;
+  updateMeeting: (id: string, patch: Partial<Meeting>) => void;
+
+  // Research
+  addResearchReport: (businessName: string, url: string) => ResearchReport;
+
+  // Client Updates
+  addClientUpdate: (update: Omit<ClientUpdate, 'id' | 'sentAt'>) => void;
+
+  // Client Portal
+  updatePortalMilestone: (portalId: string, milestoneId: string, status: 'Approved' | 'Changes Requested') => void;
+  addPortalFeedback: (portalId: string, author: string, text: string) => void;
+
+  // Discovery
+  updateDiscovery: (patch: Partial<DiscoveryData>) => void;
+
+  // Co-Worker
+  sendAgentPrompt: (prompt: string) => void;
+}
+
+const uid = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
+
+export const useAppStore = create<AppState>()(
+  persist(
+    (set, get) => ({
+      isAuthenticated: true,
+      userName: 'Alex Mercer',
+      userEmail: 'alex@delulustudio.co',
+      themeMode: 'light',
+      sidebarCompact: false,
+      plan: 'Pro',
+      features: initialFeatures,
+      branding: initialBranding,
+
+      commandPaletteOpen: false,
+      shortcutsOpen: false,
+      toasts: [],
+      runningTaskId: null,
+      timerStartedAt: null,
+      timerAccumulatedSeconds: 0,
+
+      clients: initialClients,
+      leads: initialLeads,
+      projects: initialProjects,
+      tasks: initialTasks,
+      timeEntries: initialTimeEntries,
+      proposals: initialProposals,
+      invoices: initialInvoices,
+      meetings: initialMeetings,
+      researchReports: initialResearch,
+      clientUpdates: initialUpdates,
+      clientPortals: initialPortals,
+      discovery: initialDiscovery,
+      agentMessages: initialAgentMessages,
+      activity: initialActivity,
+
+      login: (email) =>
+        set({
+          isAuthenticated: true,
+          userEmail: email || 'alex@delulustudio.co',
+          userName: email ? email.split('@')[0] : 'Alex Mercer',
+        }),
+      logout: () => set({ isAuthenticated: false }),
+      toggleTheme: () =>
+        set((s) => ({ themeMode: s.themeMode === 'light' ? 'dark' : 'light' })),
+      setSidebarCompact: (compact) => set({ sidebarCompact: compact }),
+      setPlan: (plan) => set({ plan }),
+      toggleFeature: (key) =>
+        set((s) => ({
+          features: { ...s.features, [key]: !s.features[key] },
+        })),
+      updateBranding: (patch) =>
+        set((s) => ({ branding: { ...s.branding, ...patch } })),
+
+      setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+      setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
+      addToast: (message, tone = 'neutral') => {
+        const id = uid('toast');
+        set((s) => ({ toasts: [...s.toasts, { id, message, tone }] }));
+        setTimeout(() => {
+          get().dismissToast(id);
+        }, 3600);
+      },
+      dismissToast: (id) =>
+        set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+      startTimer: (taskId) => {
+        const state = get();
+        if (state.runningTaskId && state.runningTaskId !== taskId) {
+          state.stopTimer();
+        }
+        set({
+          runningTaskId: taskId,
+          timerStartedAt: Date.now(),
+          timerAccumulatedSeconds: 0,
+        });
+        const task = get().tasks.find((t) => t.id === taskId);
+        get().addToast(`Timer started: ${task?.title ?? 'Task'}`, 'success');
+      },
+
+      stopTimer: () => {
+        const { runningTaskId, timerStartedAt, tasks } = get();
+        if (!runningTaskId || !timerStartedAt) return;
+        const elapsedMins = Math.max(1, Math.round((Date.now() - timerStartedAt) / 60000));
+        const task = tasks.find((t) => t.id === runningTaskId);
+        if (task) {
+          get().upsertTimeEntry(task.id, task.projectId, 'Tue', elapsedMins);
+        }
+        set({
+          runningTaskId: null,
+          timerStartedAt: null,
+          timerAccumulatedSeconds: 0,
+        });
+        get().addToast(`Logged ${elapsedMins}m to ${task?.title ?? 'task'}`, 'success');
+      },
+
+      addClient: (clientData) => {
+        const newClient: Client = {
+          ...clientData,
+          id: uid('c'),
+          addedAt: new Date().toISOString().slice(0, 10),
+          archived: false,
+        };
+        set((s) => ({ clients: [newClient, ...s.clients] }));
+        get().addToast(`Client "${newClient.name}" added`, 'success');
+        return newClient;
+      },
+
+      archiveClient: (id, archived = true) => {
+        set((s) => ({
+          clients: s.clients.map((c) => (c.id === id ? { ...c, archived } : c)),
+        }));
+        get().addToast(archived ? 'Client archived' : 'Client restored');
+      },
+
+      addLead: (leadData) => {
+        const lead: Lead = {
+          ...leadData,
+          id: uid('l'),
+          updatedAt: 'Just now',
+          archived: false,
+        };
+        set((s) => ({ leads: [lead, ...s.leads] }));
+        get().addToast(`Lead "${lead.name}" added`, 'success');
+      },
+
+      moveLeadStage: (id, stage) => {
+        set((s) => ({
+          leads: s.leads.map((l) => (l.id === id ? { ...l, stage, updatedAt: 'Just now' } : l)),
+        }));
+      },
+
+      convertLeadToClientAndProject: (leadId) => {
+        const lead = get().leads.find((l) => l.id === leadId);
+        if (!lead) return null;
+        const client = get().addClient({
+          name: lead.company || lead.name,
+          website: `${lead.name.toLowerCase().replace(/\s+/g, '')}.com`,
+          industry: 'Creative Client',
+          contactName: lead.name,
+          contactEmail: lead.email,
+          avatarColor: '#1C64F5',
+          preferences: `Converted from lead (${lead.source}).`,
+        });
+        const project = get().addProject({
+          clientId: client.id,
+          name: `${lead.name} — Kickoff Engagement`,
+          status: 'Active',
+          statusColor: '#1C64F5',
+          dueDate: '2027-01-30',
+          budget: lead.value,
+        });
+        get().moveLeadStage(leadId, 'Won');
+        get().addToast(`Converted "${lead.name}" to Client & Project`, 'success');
+        return { clientId: client.id, projectId: project.id };
+      },
+
+      addProject: (projectData) => {
+        const proj: Project = {
+          ...projectData,
+          id: uid('p'),
+          archived: false,
+          files: [],
+        };
+        set((s) => ({ projects: [proj, ...s.projects] }));
+        return proj;
+      },
+
+      archiveProject: (id, archived = true) => {
+        set((s) => ({
+          projects: s.projects.map((p) => (p.id === id ? { ...p, archived } : p)),
+        }));
+        get().addToast(archived ? 'Project archived' : 'Project restored');
+      },
+
+      addTask: (taskData) => {
+        const task: Task = {
+          ...taskData,
+          id: uid('t'),
+          trackedMinutes: 0,
+        };
+        set((s) => ({ tasks: [task, ...s.tasks] }));
+        get().addToast(`Task "${task.title}" created`, 'success');
+      },
+
+      updateTaskStatus: (taskId, status) => {
+        set((s) => ({
+          tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, status } : t)),
+        }));
+      },
+
+      setTaskPlannedDay: (taskId, day) => {
+        set((s) => ({
+          tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, plannedDay: day } : t)),
+        }));
+      },
+
+      upsertTimeEntry: (taskId, projectId, day, minutes) => {
+        set((s) => {
+          const existing = s.timeEntries.find((e) => e.taskId === taskId && e.day === day);
+          const nextEntries = existing
+            ? s.timeEntries.map((e) =>
+                e.id === existing.id ? { ...e, minutes } : e
+              )
+            : [...s.timeEntries, { id: uid('te'), taskId, projectId, day, minutes, note: '' }];
+
+          const totalForTask = nextEntries
+            .filter((e) => e.taskId === taskId)
+            .reduce((sum, e) => sum + e.minutes, 0);
+
+          return {
+            timeEntries: nextEntries,
+            tasks: s.tasks.map((t) =>
+              t.id === taskId ? { ...t, trackedMinutes: totalForTask } : t
+            ),
+          };
+        });
+      },
+
+      addProposal: (proposalData) => {
+        const prop: Proposal = {
+          ...proposalData,
+          id: uid('pr'),
+          openedCount: 0,
+          archived: false,
+        };
+        set((s) => ({ proposals: [prop, ...s.proposals] }));
+        get().addToast(`Proposal ${prop.number} created`, 'success');
+      },
+
+      signProposal: (id, signedBy) => {
+        const prop = get().proposals.find((p) => p.id === id);
+        if (!prop) return;
+        set((s) => ({
+          proposals: s.proposals.map((p) =>
+            p.id === id
+              ? { ...p, status: 'Signed', signedBy, signedAt: new Date().toISOString().slice(0, 10) }
+              : p
+          ),
+        }));
+        const total = prop.services.reduce((sum, item) => sum + item.price, 0);
+        get().addProject({
+          clientId: prop.clientId,
+          name: prop.title,
+          status: 'Active',
+          statusColor: '#00DE48',
+          dueDate: '2027-02-01',
+          budget: total,
+        });
+        get().addToast(`Proposal signed by ${signedBy} — Project created automatically!`, 'success');
+      },
+
+      addInvoice: (invoiceData) => {
+        const inv: Invoice = {
+          ...invoiceData,
+          id: uid('inv'),
+          archived: false,
+        };
+        set((s) => ({ invoices: [inv, ...s.invoices] }));
+        get().addToast(`Invoice ${inv.number} created`, 'success');
+      },
+
+      updateInvoiceStatus: (id, status) => {
+        set((s) => ({
+          invoices: s.invoices.map((i) => (i.id === id ? { ...i, status } : i)),
+        }));
+        get().addToast(`Invoice marked ${status}`, 'success');
+      },
+
+      addMeeting: (meetingData) => {
+        const m: Meeting = {
+          ...meetingData,
+          id: uid('m'),
+          archived: false,
+        };
+        set((s) => ({ meetings: [m, ...s.meetings] }));
+        get().addToast(`Meeting "${m.title}" scheduled`, 'success');
+      },
+
+      updateMeeting: (id, patch) => {
+        set((s) => ({
+          meetings: s.meetings.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+        }));
+      },
+
+      addResearchReport: (businessName, url) => {
+        const report: ResearchReport = {
+          id: uid('r'),
+          businessName,
+          url,
+          createdAt: new Date().toISOString().slice(0, 10),
+          brandSummary: `${businessName} (${url}) presents a modern digital identity with clear positioning in its category and strong visual hierarchy.`,
+          marketSummary: `Growing mid-market segment with opportunities in direct-to-consumer storytelling and high-contrast digital touchpoints.`,
+          competitors: [`${businessName} Peer A`, `${businessName} Peer B`, 'Category Leader Co.'],
+          archived: false,
+        };
+        set((s) => ({ researchReports: [report, ...s.researchReports] }));
+        get().addToast(`Research report generated for ${businessName}`, 'success');
+        return report;
+      },
+
+      addClientUpdate: (updateData) => {
+        const u: ClientUpdate = {
+          ...updateData,
+          id: uid('u'),
+          sentAt: new Date().toISOString().slice(0, 10),
+        };
+        set((s) => ({ clientUpdates: [u, ...s.clientUpdates] }));
+        get().addToast('Client update sent', 'success');
+      },
+
+      updatePortalMilestone: (portalId, milestoneId, status) => {
+        set((s) => ({
+          clientPortals: s.clientPortals.map((cp) =>
+            cp.id === portalId
+              ? {
+                  ...cp,
+                  milestones: cp.milestones.map((m) =>
+                    m.id === milestoneId ? { ...m, status } : m
+                  ),
+                }
+              : cp
+          ),
+        }));
+        get().addToast(`Milestone marked "${status}"`, 'success');
+      },
+
+      addPortalFeedback: (portalId, author, text) => {
+        set((s) => ({
+          clientPortals: s.clientPortals.map((cp) =>
+            cp.id === portalId
+              ? {
+                  ...cp,
+                  feedback: [
+                    ...cp.feedback,
+                    { id: uid('pf'), author, text, createdAt: 'Just now' },
+                  ],
+                }
+              : cp
+          ),
+        }));
+      },
+
+      updateDiscovery: (patch) => {
+        set((s) => ({ discovery: { ...s.discovery, ...patch } }));
+      },
+
+      sendAgentPrompt: (prompt) => {
+        const state = get();
+        const userMsg: AgentMessage = {
+          id: uid('am'),
+          role: 'user',
+          content: prompt,
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+
+        const lower = prompt.toLowerCase();
+        const todayTasks = state.tasks.filter((t) => t.dueDate === 'Today');
+        const activeProjects = state.projects.filter((p) => !p.archived);
+        const totalHours = Math.round(
+          state.tasks.reduce((sum, t) => sum + t.trackedMinutes, 0) / 60
+        );
+
+        let reply = '';
+        const toolCalls: AgentMessage['toolCalls'] = [];
+
+        if (lower.includes('invoice') || lower.includes('bill')) {
+          toolCalls.push({
+            id: uid('tc'),
+            name: 'draft_invoice',
+            label: 'Read logged hours & active projects',
+            resultCount: activeProjects.length,
+          });
+          reply = `Based on your ${totalHours}h logged across ${activeProjects.length} active projects, I recommend invoicing Kova Roasters for the remaining 50% ($6,000) upon press proof sign-off, and sending Nori Health's December retainer ($4,500).`;
+        } else if (lower.includes('update') || lower.includes('client')) {
+          toolCalls.push({
+            id: uid('tc'),
+            name: 'draft_client_update',
+            label: 'Summarized project milestones',
+            resultCount: activeProjects.length,
+          });
+          reply = `Drafted a status update for Kova Roasters: "Hi Maya — 250g pouch typography is wrapping today and we're prepping the CMYK press proof for Dec 11. Your Client Portal is ready for final dieline approval."`;
+        } else {
+          toolCalls.push({
+            id: uid('tc'),
+            name: 'list_today_tasks',
+            label: "Scanned today's tasks & deadlines",
+            resultCount: todayTasks.length,
+          });
+          reply = `You have ${todayTasks.length} tasks due today (${todayTasks.map((t) => t.title).join('; ')}), plus ${state.proposals.filter((p) => p.status === 'Opened').length} opened proposal awaiting follow-up. Focus first on the Kova 250g pouch typography before your 2:00 PM press check.`;
+        }
+
+        const assistantMsg: AgentMessage = {
+          id: uid('am'),
+          role: 'assistant',
+          content: reply,
+          toolCalls,
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+
+        set((s) => ({ agentMessages: [...s.agentMessages, userMsg, assistantMsg] }));
+      },
+    }),
+    {
+      name: 'monodesk-workspace-v1',
+      partialize: (state) => ({
+        isAuthenticated: state.isAuthenticated,
+        userName: state.userName,
+        userEmail: state.userEmail,
+        themeMode: state.themeMode,
+        sidebarCompact: state.sidebarCompact,
+        plan: state.plan,
+        features: state.features,
+        branding: state.branding,
+        clients: state.clients,
+        leads: state.leads,
+        projects: state.projects,
+        tasks: state.tasks,
+        timeEntries: state.timeEntries,
+        proposals: state.proposals,
+        invoices: state.invoices,
+        meetings: state.meetings,
+        researchReports: state.researchReports,
+        clientUpdates: state.clientUpdates,
+        clientPortals: state.clientPortals,
+        discovery: state.discovery,
+        agentMessages: state.agentMessages,
+      }),
+    }
+  )
+);
