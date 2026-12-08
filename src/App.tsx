@@ -19,6 +19,7 @@ const ClientsPage = lazy(() => import('./pages/ClientsPage').then((m) => ({ defa
 const LeadsPage = lazy(() => import('./pages/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 const ProposalsPage = lazy(() => import('./pages/ProposalsPage').then((m) => ({ default: m.ProposalsPage })));
 const InvoicesPage = lazy(() => import('./pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })));
+const InvoiceEditorPage = lazy(() => import('./pages/InvoiceEditorPage').then((m) => ({ default: m.InvoiceEditorPage })));
 const PortalHomePage = lazy(() => import('./pages/PortalHomePage').then((m) => ({ default: m.PortalHomePage })));
 const ClientPortalPage = lazy(() => import('./pages/ClientPortalPage').then((m) => ({ default: m.ClientPortalPage })));
 const ClientUpdatesPage = lazy(() => import('./pages/ClientUpdatesPage').then((m) => ({ default: m.ClientUpdatesPage })));
@@ -119,6 +120,8 @@ const AppRoutes: React.FC = () => {
     <>
       <Routes>
         <Route path="/login" element={wrap('Login', <LoginPage />)} />
+        <Route path="/invoices/new" element={wrap('New Invoice', <InvoiceEditorPage />)} />
+        <Route path="/invoices/:id" element={wrap('Invoice Editor', <InvoiceEditorPage />)} />
         <Route
           path="*"
           element={

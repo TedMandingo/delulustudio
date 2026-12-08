@@ -132,6 +132,7 @@ export interface Invoice {
   id: string;
   clientId: string;
   projectId?: string;
+  title?: string;
   number: string;
   templateId: number;
   status: InvoiceStatus;
@@ -139,9 +140,17 @@ export interface Invoice {
   taxRate: number;
   items: InvoiceLineItem[];
   paymentMethod: 'Bank Transfer' | 'PayPal';
+  issuedDate?: string;
   dueDate: string;
   recurring: boolean;
   archived: boolean;
+  fromEmail?: string;
+  fromPhone?: string;
+  fromAddress?: string;
+  billToName?: string;
+  billToCompany?: string;
+  billToEmail?: string;
+  billToAddress?: string;
 }
 
 export interface Meeting {

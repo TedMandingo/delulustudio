@@ -54,6 +54,7 @@ interface AppState {
   plan: PlanTier;
   features: FeatureFlags;
   branding: WorkspaceBranding;
+  defaultCurrency: string;
 
   // Global Chrome
   commandPaletteOpen: boolean;
@@ -121,8 +122,11 @@ interface AppState {
   signProposal: (id: string, signedBy: string) => void;
 
   // Invoices
-  addInvoice: (invoice: Omit<Invoice, 'id' | 'archived'>) => void;
+  addInvoice: (invoice: Omit<Invoice, 'id' | 'archived'>) => Invoice;
+  updateInvoice: (id: string, patch: Partial<Invoice>) => void;
   updateInvoiceStatus: (id: string, status: InvoiceStatus) => void;
+  archiveInvoice: (id: string, archived?: boolean) => void;
+  setDefaultCurrency: (currency: string) => void;
 
   // Meetings
   addMeeting: (meeting: Omit<Meeting, 'id' | 'archived'>) => void;
@@ -158,6 +162,7 @@ export const useAppStore = create<AppState>()(
       plan: 'Pro',
       features: initialFeatures,
       branding: initialBranding,
+      defaultCurrency: 'USD',
 
       commandPaletteOpen: false,
       shortcutsOpen: false,
@@ -405,6 +410,13 @@ export const useAppStore = create<AppState>()(
         };
         set((s) => ({ invoices: [inv, ...s.invoices] }));
         get().addToast(`Invoice ${inv.number} created`, 'success');
+        return inv;
+      },
+
+      updateInvoice: (id, patch) => {
+        set((s) => ({
+          invoices: s.invoices.map((i) => (i.id === id ? { ...i, ...patch } : i)),
+        }));
       },
 
       updateInvoiceStatus: (id, status) => {
@@ -412,6 +424,18 @@ export const useAppStore = create<AppState>()(
           invoices: s.invoices.map((i) => (i.id === id ? { ...i, status } : i)),
         }));
         get().addToast(`Invoice marked ${status}`, 'success');
+      },
+
+      archiveInvoice: (id, archived = true) => {
+        set((s) => ({
+          invoices: s.invoices.map((i) => (i.id === id ? { ...i, archived } : i)),
+        }));
+        get().addToast(archived ? 'Invoice archived' : 'Invoice restored');
+      },
+
+      setDefaultCurrency: (currency) => {
+        set({ defaultCurrency: currency });
+        get().addToast(`Default currency saved (${currency})`, 'success');
       },
 
       addMeeting: (meetingData) => {

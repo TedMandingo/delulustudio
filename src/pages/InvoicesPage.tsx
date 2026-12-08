@@ -76,7 +76,7 @@ export const InvoicesPage: React.FC = () => {
           >
             {isRecurring ? 'All invoices' : 'Recurring'}
           </Button>
-          <Button size="sm" leadingIcon="Plus" onClick={() => setCreateOpen(true)}>
+          <Button size="sm" leadingIcon="Plus" onClick={() => navigate('/invoices/new')}>
             New invoice
           </Button>
         </div>
@@ -90,7 +90,7 @@ export const InvoicesPage: React.FC = () => {
             return (
               <div
                 key={inv.id}
-                onClick={() => setSelected(inv)}
+                onClick={() => navigate(`/invoices/${inv.id}`)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
