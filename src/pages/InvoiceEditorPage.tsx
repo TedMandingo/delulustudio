@@ -9,6 +9,7 @@ import { Select } from '../components/ui/Select';
 import { Modal } from '../components/ui/Modal';
 import { IconButton } from '../components/ui/IconButton';
 import { Icon } from '../components/icons/Icon';
+import { INVOICE_TEMPLATES, TemplateThumbnail } from '../components/invoice/InvoiceTemplates';
 import { radius, shadow } from '../theme/tokens';
 import { typography } from '../theme/typography';
 import type { Invoice, InvoiceLineItem, InvoicePaymentRecord } from '../types/monodesk';
@@ -28,21 +29,6 @@ const CURRENCY_OPTIONS = [
   { value: 'CAD', label: 'CAD (CA$)' },
   { value: 'AUD', label: 'AUD (A$)' },
 ];
-
-const TEMPLATE_PRESETS = Array.from({ length: 20 }, (_, i) => {
-  const styles = [
-    { name: 'Studio Minimal', accent: '#1C64F5', headerBg: 'transparent', align: 'left' as const },
-    { name: 'Swiss Centered', accent: '#161616', headerBg: 'transparent', align: 'center' as const },
-    { name: 'Soft Header', accent: '#1C64F5', headerBg: '#F5F6F6', align: 'left' as const },
-    { name: 'Brand Banner', accent: '#F14E13', headerBg: '#161616', align: 'left' as const },
-  ];
-  const preset = styles[i % 4];
-  return {
-    ...preset,
-    id: i + 1,
-    name: `${preset.name} ${Math.floor(i / 4) + 1}`,
-  };
-});
 
 function generateInvoiceNumber() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -188,6 +174,7 @@ export const InvoiceEditorPage: React.FC = () => {
   // Notes & terms
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [terms, setTerms] = useState(existing?.terms ?? '');
+  const [accentColor, setAccentColor] = useState(existing?.accentColor ?? branding.brandColor ?? '#1c64f5');
 
   // UI Popovers/Modals
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
@@ -243,6 +230,7 @@ export const InvoiceEditorPage: React.FC = () => {
     paypalEmail,
     notes,
     terms,
+    accentColor,
   });
 
   const persistInvoice = (nextStatus?: Invoice['status'], nextRecurring?: boolean): Invoice => {
@@ -281,6 +269,7 @@ export const InvoiceEditorPage: React.FC = () => {
     paypalEmail,
     notes,
     terms,
+    accentColor,
     items,
     issuedDate,
     dueDate,
@@ -310,7 +299,25 @@ export const InvoiceEditorPage: React.FC = () => {
   const depositPct = partPaymentEnabled ? Number(partPaymentPercent) || 50 : 100;
   const depositDue = (balanceDue * depositPct) / 100;
 
-  const activeTemplate = TEMPLATE_PRESETS.find((t) => t.id === templateId) ?? TEMPLATE_PRESETS[0];
+  const activeTemplateDef = INVOICE_TEMPLATES.find((t) => t.id === templateId) ?? INVOICE_TEMPLATES[0];
+  const tplName = activeTemplateDef.name;
+  const isDarkTpl = tplName === 'Dark';
+  const isCenteredTpl = tplName === 'Centered' || tplName === 'Classic' || tplName === 'Editorial';
+  const isBannerTpl = tplName === 'Gradient' || tplName === 'Bold' || tplName === 'Two-tone' || tplName === 'Corporate';
+  const paperBg = isDarkTpl ? '#15181C' : tplName === 'Pastel' ? '#EEF2FF' : '#FFFFFF';
+  const paperFg = isDarkTpl ? '#FFFFFF' : '#161616';
+  const paperMuted = isDarkTpl ? 'rgba(255,255,255,0.6)' : '#737373';
+  const paperRule = isDarkTpl ? 'rgba(255,255,255,0.12)' : 'rgba(22,22,22,0.08)';
+  const paperHeaderBg =
+    tplName === 'Gradient'
+      ? `linear-gradient(135deg, ${accentColor} 0%, #4361FF 100%)`
+      : tplName === 'Bold'
+        ? accentColor
+        : tplName === 'Two-tone'
+          ? '#161616'
+          : tplName === 'Corporate'
+            ? '#F1F4F8'
+            : 'transparent';
 
   const updateItem = (itemId: string, patch: Partial<InvoiceLineItem>) => {
     setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, ...patch } : it)));
@@ -1017,7 +1024,7 @@ export const InvoiceEditorPage: React.FC = () => {
           </Card>
 
           {/* 12. Design */}
-          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <Card padding={14} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ ...typography.labelSmall }}>Design</div>
               <Button
@@ -1030,44 +1037,48 @@ export const InvoiceEditorPage: React.FC = () => {
                 Browse all
               </Button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {TEMPLATE_PRESETS.slice(0, 3).map((tpl) => {
-                const isSelected = templateId === tpl.id;
-                return (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => setTemplateId(tpl.id)}
-                    aria-label={`Select ${tpl.name}`}
-                    style={{
-                      height: 96,
-                      borderRadius: radius.xs,
-                      border: isSelected ? '1.5px solid var(--blue-ribbon)' : '1px solid var(--hairline)',
-                      backgroundColor: 'var(--surface-white)',
-                      padding: 6,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div
-                      style={{
-                        height: 14,
-                        borderRadius: 3,
-                        backgroundColor: tpl.headerBg === 'transparent' ? 'var(--surface-tint)' : tpl.headerBg,
-                      }}
-                    />
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                      <div style={{ height: 3, width: '70%', backgroundColor: 'var(--surface-tint)', borderRadius: 2 }} />
-                      <div style={{ height: 3, width: '90%', backgroundColor: 'var(--surface-tint)', borderRadius: 2 }} />
-                      <div style={{ height: 3, width: '50%', backgroundColor: tpl.accent, borderRadius: 2, opacity: 0.7 }} />
-                    </div>
-                  </button>
-                );
-              })}
+
+            {/* Horizontal scrollable carousel of all 20 named templates */}
+            <div
+              style={{
+                display: 'flex',
+                gap: 10,
+                overflowX: 'auto',
+                paddingBottom: 10,
+              }}
+            >
+              {INVOICE_TEMPLATES.map((tpl) => (
+                <TemplateThumbnail
+                  key={tpl.id}
+                  template={tpl}
+                  accentColor={accentColor}
+                  selected={templateId === tpl.id}
+                  onClick={() => setTemplateId(tpl.id)}
+                />
+              ))}
             </div>
+
+            {/* Accent color swatch + hex */}
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 10,
+                cursor: 'pointer',
+                width: 'fit-content',
+              }}
+            >
+              <input
+                type="color"
+                value={accentColor}
+                onChange={(e) => setAccentColor(e.target.value)}
+                aria-label="Invoice accent color"
+                style={{ width: 24, height: 24, borderRadius: 6 }}
+              />
+              <span style={{ ...typography.monoSmall, color: 'var(--type-60)' }}>
+                {accentColor.toLowerCase()}
+              </span>
+            </label>
           </Card>
         </aside>
 
@@ -1084,133 +1095,247 @@ export const InvoiceEditorPage: React.FC = () => {
           <div
             style={{
               width: '100%',
-              maxWidth: 680,
+              maxWidth: tplName === 'Receipt' ? 460 : 680,
               minHeight: 740,
-              backgroundColor: 'var(--surface-white)',
+              backgroundColor: paperBg,
+              color: paperFg,
+              fontFamily:
+                tplName === 'Technical'
+                  ? 'var(--font-mono)'
+                  : tplName === 'Editorial'
+                    ? 'Georgia, serif'
+                    : 'inherit',
               borderRadius: radius.xs,
               boxShadow: shadow.elevated,
-              padding: '44px 44px 32px',
+              overflow: 'hidden',
               display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
+              flexDirection: tplName === 'Sidebar' ? 'row' : 'column',
+              position: 'relative',
             }}
           >
-            <div>
-              {/* Paper Header */}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: activeTemplate.align === 'center' ? 'center' : 'space-between',
-                  flexDirection: activeTemplate.align === 'center' ? 'column' : 'row',
-                  alignItems: activeTemplate.align === 'center' ? 'center' : 'flex-start',
-                  textAlign: activeTemplate.align === 'center' ? 'center' : 'left',
-                  gap: 16,
-                  marginBottom: 40,
-                  padding: activeTemplate.headerBg !== 'transparent' ? 18 : 0,
-                  borderRadius: activeTemplate.headerBg !== 'transparent' ? radius.xs : 0,
-                  backgroundColor: activeTemplate.headerBg,
-                  color: activeTemplate.headerBg === '#161616' ? '#FFFFFF' : 'var(--type)',
-                }}
-              >
+            {/* Geometric corner shapes */}
+            {tplName === 'Geometric' && (
+              <>
                 <div
                   style={{
-                    ...typography.h3,
-                    color:
-                      activeTemplate.headerBg === '#161616'
-                        ? '#FFFFFF'
-                        : branding.brandColor || activeTemplate.accent,
+                    position: 'absolute',
+                    top: 0,
+                    right: 0,
+                    width: 84,
+                    height: 84,
+                    background: `linear-gradient(225deg, ${accentColor}30 50%, transparent 50%)`,
+                    pointerEvents: 'none',
                   }}
-                >
-                  {branding.workspaceName || 'Personal'}
-                </div>
-                <div style={{ textAlign: activeTemplate.align === 'center' ? 'center' : 'right' }}>
-                  <div
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      letterSpacing: '0.18em',
-                      opacity: 0.6,
-                      marginBottom: 6,
-                    }}
-                  >
-                    INVOICE
-                  </div>
-                  <div style={{ ...typography.labelSmall, fontFamily: 'var(--font-mono)', marginBottom: 4 }}>
-                    {number}
-                  </div>
-                  <div style={{ ...typography.captionSmall }}>{formatDisplayDate(issuedDate)}</div>
-                  <div style={{ ...typography.captionSmall, marginTop: 2 }}>
-                    Due {formatDisplayDate(dueDate)}
-                  </div>
-                </div>
-              </div>
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 0,
+                    left: 0,
+                    width: 72,
+                    height: 72,
+                    background: `linear-gradient(45deg, ${accentColor}26 50%, transparent 50%)`,
+                    pointerEvents: 'none',
+                  }}
+                />
+              </>
+            )}
 
-              {/* FROM / BILLED TO */}
+            {/* Sidebar template left rail */}
+            {tplName === 'Sidebar' && (
               <div
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: 24,
-                  marginBottom: 36,
+                  width: 196,
+                  backgroundColor: accentColor,
+                  color: '#FFFFFF',
+                  padding: '36px 24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 28,
+                  flexShrink: 0,
                 }}
               >
+                <div style={{ ...typography.h3, color: '#FFFFFF' }}>
+                  {branding.workspaceName || 'Personal'}
+                </div>
                 <div>
-                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', color: 'var(--type-40)', marginBottom: 8 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', opacity: 0.75, marginBottom: 6 }}>
                     FROM
                   </div>
-                  <div style={{ ...typography.bodyMedium, fontWeight: 600 }}>
-                    {branding.workspaceName || 'Personal'}
-                  </div>
-                  {fromEmail && <div style={{ ...typography.caption, marginTop: 4 }}>{fromEmail}</div>}
-                  {fromPhone && <div style={{ ...typography.caption, marginTop: 2 }}>{fromPhone}</div>}
-                  {fromAddress && (
-                    <div style={{ ...typography.caption, marginTop: 2, whiteSpace: 'pre-line' }}>
-                      {fromAddress}
-                    </div>
-                  )}
+                  {fromEmail && <div style={{ fontSize: 12, opacity: 0.92 }}>{fromEmail}</div>}
+                  {fromPhone && <div style={{ fontSize: 12, opacity: 0.92 }}>{fromPhone}</div>}
+                  {fromAddress && <div style={{ fontSize: 12, opacity: 0.92, whiteSpace: 'pre-line' }}>{fromAddress}</div>}
                 </div>
-
                 <div>
-                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', color: 'var(--type-40)', marginBottom: 8 }}>
+                  <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', opacity: 0.75, marginBottom: 6 }}>
                     BILLED TO
                   </div>
                   {(billToName || billToCompany) && (
-                    <div style={{ ...typography.bodyMedium, fontWeight: 600 }}>
-                      {billToCompany || billToName}
-                    </div>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{billToCompany || billToName}</div>
                   )}
-                  {billToCompany && billToName && (
-                    <div style={{ ...typography.caption, marginTop: 2 }}>{billToName}</div>
-                  )}
-                  {billToEmail && <div style={{ ...typography.caption, marginTop: 2 }}>{billToEmail}</div>}
-                  {billToAddress && (
-                    <div style={{ ...typography.caption, marginTop: 2, whiteSpace: 'pre-line' }}>
-                      {billToAddress}
-                    </div>
-                  )}
+                  {billToEmail && <div style={{ fontSize: 12, opacity: 0.92 }}>{billToEmail}</div>}
+                  {billToAddress && <div style={{ fontSize: 12, opacity: 0.92, whiteSpace: 'pre-line' }}>{billToAddress}</div>}
                 </div>
               </div>
+            )}
 
-              {/* Line Items Table */}
+            <div
+              style={{
+                flex: 1,
+                padding: '44px 44px 32px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+            >
               <div>
+                {/* Statement / Creative / Fintech Hero */}
+                {tplName === 'Statement' && (
+                  <div style={{ fontSize: 38, fontWeight: 700, letterSpacing: '-0.03em', color: accentColor, marginBottom: 16 }}>
+                    Invoice.
+                  </div>
+                )}
+                {tplName === 'Creative' && (
+                  <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', marginBottom: 24 }}>
+                    Let&apos;s make something <span style={{ color: accentColor }}>great.</span>
+                  </div>
+                )}
+
+                {/* Paper Header */}
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 64px 88px 92px',
-                    gap: 8,
-                    paddingBottom: 8,
-                    borderBottom: '1px solid var(--hairline)',
-                    fontSize: 10,
-                    fontWeight: 600,
-                    letterSpacing: '0.06em',
-                    color: 'var(--type-40)',
+                    display: 'flex',
+                    justifyContent: isCenteredTpl ? 'center' : 'space-between',
+                    flexDirection: isCenteredTpl ? 'column' : 'row',
+                    alignItems: isCenteredTpl ? 'center' : 'flex-start',
+                    textAlign: isCenteredTpl ? 'center' : 'left',
+                    gap: 16,
+                    marginBottom: 36,
+                    padding: isBannerTpl ? 22 : 0,
+                    borderRadius: isBannerTpl ? radius.xs : 0,
+                    background: paperHeaderBg,
+                    color:
+                      tplName === 'Gradient' || tplName === 'Bold' || tplName === 'Two-tone'
+                        ? '#FFFFFF'
+                        : paperFg,
                   }}
                 >
-                  <span>DESCRIPTION</span>
-                  <span style={{ textAlign: 'right' }}>QTY</span>
-                  <span style={{ textAlign: 'right' }}>RATE</span>
-                  <span style={{ textAlign: 'right' }}>AMOUNT</span>
+                  <div
+                    style={{
+                      ...typography.h3,
+                      fontSize: tplName === 'Studio' ? 26 : 20,
+                      color:
+                        tplName === 'Gradient' || tplName === 'Bold' || tplName === 'Two-tone'
+                          ? '#FFFFFF'
+                          : paperFg,
+                    }}
+                  >
+                    {branding.workspaceName || 'Personal'}
+                  </div>
+                  <div style={{ textAlign: isCenteredTpl ? 'center' : 'right' }}>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        letterSpacing: '0.18em',
+                        opacity: 0.7,
+                        marginBottom: 6,
+                      }}
+                    >
+                      INVOICE
+                    </div>
+                    <div style={{ ...typography.labelSmall, fontFamily: 'var(--font-mono)', marginBottom: 4 }}>
+                      {number}
+                    </div>
+                    <div style={{ fontSize: 11, opacity: 0.75 }}>{formatDisplayDate(issuedDate)}</div>
+                    <div style={{ fontSize: 11, opacity: 0.75, marginTop: 2 }}>
+                      Due {formatDisplayDate(dueDate)}
+                    </div>
+                  </div>
                 </div>
+
+                {/* Fintech centered big total */}
+                {tplName === 'Fintech' && (
+                  <div style={{ textAlign: 'center', marginBottom: 32 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: paperMuted, marginBottom: 4 }}>
+                      AMOUNT DUE
+                    </div>
+                    <div style={{ fontSize: 36, fontWeight: 700, fontFamily: 'var(--font-mono)', color: accentColor }}>
+                      {symbol}{total.toLocaleString()}
+                    </div>
+                  </div>
+                )}
+
+                {/* FROM / BILLED TO (hidden when Sidebar already displays them) */}
+                {tplName !== 'Sidebar' && (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: 24,
+                      marginBottom: 36,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', color: paperMuted, marginBottom: 8 }}>
+                        FROM
+                      </div>
+                      <div style={{ ...typography.bodyMedium, fontWeight: 600 }}>
+                        {branding.workspaceName || 'Personal'}
+                      </div>
+                      {fromEmail && <div style={{ fontSize: 12, color: paperMuted, marginTop: 4 }}>{fromEmail}</div>}
+                      {fromPhone && <div style={{ fontSize: 12, color: paperMuted, marginTop: 2 }}>{fromPhone}</div>}
+                      {fromAddress && (
+                        <div style={{ fontSize: 12, color: paperMuted, marginTop: 2, whiteSpace: 'pre-line' }}>
+                          {fromAddress}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.08em', color: paperMuted, marginBottom: 8 }}>
+                        BILLED TO
+                      </div>
+                      {(billToName || billToCompany) && (
+                        <div style={{ ...typography.bodyMedium, fontWeight: 600 }}>
+                          {billToCompany || billToName}
+                        </div>
+                      )}
+                      {billToCompany && billToName && (
+                        <div style={{ fontSize: 12, color: paperMuted, marginTop: 2 }}>{billToName}</div>
+                      )}
+                      {billToEmail && <div style={{ fontSize: 12, color: paperMuted, marginTop: 2 }}>{billToEmail}</div>}
+                      {billToAddress && (
+                        <div style={{ fontSize: 12, color: paperMuted, marginTop: 2, whiteSpace: 'pre-line' }}>
+                          {billToAddress}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Line Items Table */}
+                <div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 64px 88px 92px',
+                      gap: 8,
+                      padding: tplName === 'Banded' ? '8px 10px' : '0 0 8px',
+                      borderRadius: tplName === 'Banded' ? 6 : 0,
+                      backgroundColor: tplName === 'Banded' ? accentColor : 'transparent',
+                      borderBottom: tplName === 'Banded' ? 'none' : `1px solid ${paperRule}`,
+                      fontSize: 10,
+                      fontWeight: 600,
+                      letterSpacing: '0.06em',
+                      color: tplName === 'Banded' ? '#FFFFFF' : paperMuted,
+                    }}
+                  >
+                    <span>DESCRIPTION</span>
+                    <span style={{ textAlign: 'right' }}>QTY</span>
+                    <span style={{ textAlign: 'right' }}>RATE</span>
+                    <span style={{ textAlign: 'right' }}>AMOUNT</span>
+                  </div>
 
                 {items.map((item) => {
                   const amount = item.qty * item.rate;
@@ -1369,12 +1494,13 @@ export const InvoiceEditorPage: React.FC = () => {
                 alignItems: 'center',
                 paddingTop: 32,
                 fontSize: 11,
-                color: 'var(--type-40)',
+                color: paperMuted,
               }}
             >
               <span>
-                Made with <strong style={{ color: 'var(--type)' }}>MonoDesk</strong>
+                Made with <strong style={{ color: paperFg }}>MonoDesk</strong>
               </span>
+            </div>
             </div>
           </div>
         </section>
@@ -1480,44 +1606,23 @@ export const InvoiceEditorPage: React.FC = () => {
         open={templatesModalOpen}
         onClose={() => setTemplatesModalOpen(false)}
         title="Invoice Templates (20)"
-        maxWidth={680}
+        maxWidth={720}
       >
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 10 }}>
-          {TEMPLATE_PRESETS.map((tpl) => {
-            const isSel = templateId === tpl.id;
-            return (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => {
-                  setTemplateId(tpl.id);
-                  setTemplatesModalOpen(false);
-                }}
-                style={{
-                  padding: 10,
-                  borderRadius: radius.lg,
-                  border: isSel ? '1.5px solid var(--blue-ribbon)' : '1px solid var(--hairline)',
-                  backgroundColor: 'var(--surface-subtle)',
-                  color: 'var(--type)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
-              >
-                <div
-                  style={{
-                    height: 16,
-                    borderRadius: 4,
-                    backgroundColor: tpl.headerBg === 'transparent' ? 'var(--surface-tint)' : tpl.headerBg,
-                  }}
-                />
-                <div style={{ fontSize: 12, fontWeight: 600 }}>{tpl.name}</div>
-                <div style={{ fontSize: 10, color: 'var(--type-60)' }}>Template #{tpl.id}</div>
-              </button>
-            );
-          })}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(115px, 1fr))', gap: 14 }}>
+          {INVOICE_TEMPLATES.map((tpl) => (
+            <TemplateThumbnail
+              key={tpl.id}
+              template={tpl}
+              accentColor={accentColor}
+              selected={templateId === tpl.id}
+              onClick={() => {
+                setTemplateId(tpl.id);
+                setTemplatesModalOpen(false);
+              }}
+              width={112}
+              height={146}
+            />
+          ))}
         </div>
       </Modal>
     </div>

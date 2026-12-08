@@ -171,6 +171,7 @@ export interface Invoice {
   paypalEmail?: string;
   notes?: string;
   terms?: string;
+  accentColor?: string;
 }
 
 export interface Meeting {
