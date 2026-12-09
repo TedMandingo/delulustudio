@@ -7,6 +7,7 @@ import { Input, Textarea } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Modal } from '../components/ui/Modal';
 import { FeatureGatePanel, EmptyState } from '../components/ui/FeedbackStates';
+import { NewProposalModal, type ProposalStartSelection } from '../components/proposal/NewProposalModal';
 import { radius } from '../theme/tokens';
 import { typography } from '../theme/typography';
 import type { Proposal } from '../types/monodesk';
@@ -18,12 +19,17 @@ export const ProposalsPage: React.FC = () => {
   const clients = useAppStore((s) => s.clients);
   const branding = useAppStore((s) => s.branding);
   const addProposal = useAppStore((s) => s.addProposal);
+  const saveProposalAsTemplate = useAppStore((s) => s.saveProposalAsTemplate);
   const signProposal = useAppStore((s) => s.signProposal);
 
   const [selected, setSelected] = useState<Proposal | null>(null);
   const [signName, setSignName] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
 
+  const [selectedLook, setSelectedLook] = useState<string>('Default');
+  const [sourceType, setSourceType] = useState<Proposal['sourceType']>('look');
+  const [sourceUrl, setSourceUrl] = useState<string | undefined>(undefined);
   const [title, setTitle] = useState('');
   const [clientId, setClientId] = useState(clients[0]?.id ?? 'c1');
   const [positioning, setPositioning] = useState('Tailored creative direction and execution.');
@@ -40,6 +46,42 @@ export const ProposalsPage: React.FC = () => {
       />
     );
   }
+
+  const handlePickerSelect = (sel: ProposalStartSelection) => {
+    setPickerOpen(false);
+    if (sel.mode === 'look') {
+      setSelectedLook(sel.look ?? 'Default');
+      setSourceType('look');
+      setSourceUrl(undefined);
+      setTitle('');
+    } else if (sel.mode === 'template' && sel.template) {
+      setSelectedLook(sel.template.look);
+      setSourceType('look');
+      setTitle(sel.template.title);
+      setPositioning(sel.template.positioning);
+      setTerms(sel.template.terms);
+      if (sel.template.services[0]) {
+        setServiceName(sel.template.services[0].name);
+        setServicePrice(String(sel.template.services[0].price));
+      }
+    } else if (sel.mode === 'pdf') {
+      setSelectedLook('Minimal');
+      setSourceType('pdf');
+      setSourceUrl(sel.sourceName);
+      setTitle(sel.sourceName?.replace(/\.pdf$/i, '') ?? 'PDF Proposal');
+    } else if (sel.mode === 'figma') {
+      setSelectedLook('Modern');
+      setSourceType('figma');
+      setSourceUrl(sel.sourceUrl);
+      setTitle('Figma Design Proposal');
+    } else {
+      setSelectedLook('Default');
+      setSourceType('blank');
+      setSourceUrl(undefined);
+      setTitle('');
+    }
+    setBuilderOpen(true);
+  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,6 +102,9 @@ export const ProposalsPage: React.FC = () => {
         },
       ],
       terms,
+      look: selectedLook,
+      sourceType,
+      sourceUrl,
     });
     setTitle('');
     setBuilderOpen(false);
@@ -72,7 +117,7 @@ export const ProposalsPage: React.FC = () => {
           <p style={{ ...typography.caption, margin: '0 0 6px' }}>Branded proposals &amp; e-signatures</p>
           <h1 style={{ ...typography.h1, margin: 0 }}>Proposals</h1>
         </div>
-        <Button size="sm" leadingIcon="Plus" onClick={() => setBuilderOpen(true)}>
+        <Button size="sm" leadingIcon="Plus" onClick={() => setPickerOpen(true)}>
           New proposal
         </Button>
       </header>
@@ -83,7 +128,7 @@ export const ProposalsPage: React.FC = () => {
           title="No proposals yet"
           description="Build a branded proposal with your workspace colours and pricing."
           actionLabel="Create proposal"
-          onAction={() => setBuilderOpen(true)}
+          onAction={() => setPickerOpen(true)}
         />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
@@ -142,8 +187,18 @@ export const ProposalsPage: React.FC = () => {
                 color: '#FFFFFF',
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.85, marginBottom: 4 }}>
-                {branding.logoText} · PROPOSAL
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.85 }}>
+                  {branding.logoText} · PROPOSAL {selected.look ? `· ${selected.look}` : ''}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => saveProposalAsTemplate(selected.id)}
+                  style={{ backgroundColor: 'rgba(255,255,255,0.16)', color: '#FFFFFF', borderColor: 'transparent', height: 28 }}
+                >
+                  Save as Template
+                </Button>
               </div>
               <div style={{ fontSize: 20, fontWeight: 600 }}>{selected.title}</div>
               <p style={{ fontSize: 13, opacity: 0.9, margin: '8px 0 0' }}>{selected.positioning}</p>
@@ -213,8 +268,21 @@ export const ProposalsPage: React.FC = () => {
         )}
       </Modal>
 
+      {/* New Proposal Starting Point Picker */}
+      <NewProposalModal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={handlePickerSelect}
+      />
+
       {/* Proposal Builder Modal */}
-      <Modal open={builderOpen} onClose={() => setBuilderOpen(false)} title="Proposal Builder" maxWidth={560}>
+      <Modal
+        open={builderOpen}
+        onClose={() => setBuilderOpen(false)}
+        title="Proposal Builder"
+        subtitle={`Look: ${selectedLook}${sourceUrl ? ` · ${sourceUrl}` : ''}`}
+        maxWidth={560}
+      >
         <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <Input label="Proposal title" value={title} onChange={(e) => setTitle(e.target.value)} required />
           <Select

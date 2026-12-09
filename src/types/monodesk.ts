@@ -117,6 +117,19 @@ export interface Proposal {
   signedBy?: string;
   signedAt?: string;
   archived: boolean;
+  look?: string;
+  sourceType?: 'look' | 'pdf' | 'figma' | 'blank';
+  sourceUrl?: string;
+}
+
+export interface ProposalTemplate {
+  id: string;
+  title: string;
+  look: string;
+  positioning: string;
+  services: ProposalServiceItem[];
+  terms: string;
+  createdAt: string;
 }
 
 export type InvoiceStatus = 'Draft' | 'Sent' | 'Paid';

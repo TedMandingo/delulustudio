@@ -16,6 +16,7 @@ import type {
   PlanTier,
   Project,
   Proposal,
+  ProposalTemplate,
   ResearchReport,
   Task,
   TaskStatus,
@@ -73,6 +74,7 @@ interface AppState {
   tasks: Task[];
   timeEntries: TimeEntry[];
   proposals: Proposal[];
+  proposalTemplates: ProposalTemplate[];
   invoices: Invoice[];
   meetings: Meeting[];
   researchReports: ResearchReport[];
@@ -120,7 +122,8 @@ interface AppState {
   upsertTimeEntry: (taskId: string, projectId: string, day: WeekDay, minutes: number) => void;
 
   // Proposals
-  addProposal: (proposal: Omit<Proposal, 'id' | 'openedCount' | 'archived'>) => void;
+  addProposal: (proposal: Omit<Proposal, 'id' | 'openedCount' | 'archived'>) => Proposal;
+  saveProposalAsTemplate: (proposalId: string) => void;
   signProposal: (id: string, signedBy: string) => void;
 
   // Invoices
@@ -187,6 +190,7 @@ export const useAppStore = create<AppState>()(
       tasks: initialTasks,
       timeEntries: initialTimeEntries,
       proposals: initialProposals,
+      proposalTemplates: [],
       invoices: initialInvoices,
       meetings: initialMeetings,
       researchReports: initialResearch,
@@ -388,6 +392,23 @@ export const useAppStore = create<AppState>()(
         };
         set((s) => ({ proposals: [prop, ...s.proposals] }));
         get().addToast(`Proposal ${prop.number} created`, 'success');
+        return prop;
+      },
+
+      saveProposalAsTemplate: (proposalId) => {
+        const prop = get().proposals.find((p) => p.id === proposalId);
+        if (!prop) return;
+        const tpl: ProposalTemplate = {
+          id: uid('ptpl'),
+          title: prop.title,
+          look: prop.look ?? 'Default',
+          positioning: prop.positioning,
+          services: prop.services,
+          terms: prop.terms,
+          createdAt: new Date().toISOString().slice(0, 10),
+        };
+        set((s) => ({ proposalTemplates: [tpl, ...s.proposalTemplates] }));
+        get().addToast(`Saved "${prop.title}" to Your templates`, 'success');
       },
 
       signProposal: (id, signedBy) => {
@@ -614,6 +635,7 @@ export const useAppStore = create<AppState>()(
         tasks: state.tasks,
         timeEntries: state.timeEntries,
         proposals: state.proposals,
+        proposalTemplates: state.proposalTemplates,
         invoices: state.invoices,
         meetings: state.meetings,
         researchReports: state.researchReports,
