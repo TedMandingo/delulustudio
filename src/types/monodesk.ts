@@ -2,20 +2,33 @@ export type ThemeMode = 'light' | 'dark';
 export type PlanTier = 'Free' | 'Core' | 'Pro';
 
 export interface FeatureFlags {
+  today: boolean;
   leads: boolean;
-  proposals: boolean;
   research: boolean;
   meetings: boolean;
   discover: boolean;
+  proposals: boolean;
+  recentProjects: boolean;
+  planner: boolean;
+  timeTracking: boolean;
+  invoices: boolean;
   coworker: boolean;
+  clientPortals: boolean;
+  clientUpdates: boolean;
+  sidebarSearch: boolean;
+  sidebarNotifications: boolean;
+  sidebarCounts: boolean;
+  sidebarCustomise: boolean;
 }
 
 export interface WorkspaceBranding {
   workspaceName: string;
+  website?: string;
   primaryFont: string;
   headingFont: string;
   brandColor: string;
   accentColor: string;
+  backgroundColor?: string;
   logoText: string;
 }
 

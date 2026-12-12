@@ -110,7 +110,7 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Quick Search Trigger */}
-      {!compact ? (
+      {features.sidebarSearch && (!compact ? (
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
@@ -153,12 +153,12 @@ export const Sidebar: React.FC = () => {
             onClick={() => setCommandPaletteOpen(true)}
           />
         </div>
-      )}
+      ))}
 
       {/* Scrollable Navigation */}
       <nav style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingRight: 2 }}>
         <NavSection compact={compact}>
-          <NavItem to="/today" label="Today" icon="Sun" compact={compact} />
+          <NavItem to="/today" label="Today" icon="Sun" compact={compact} featureEnabled={features.today} />
           <NavItem to="/dashboard" label="Dashboard" icon="LayoutGrid" compact={compact} />
         </NavSection>
 
@@ -205,12 +205,12 @@ export const Sidebar: React.FC = () => {
             to="/projects"
             label="Projects"
             icon="FolderOpen"
-            badgeCount={activeProjects.length}
+            badgeCount={features.sidebarCounts ? activeProjects.length : undefined}
             compact={compact}
           />
-          {!compact && activeProjects.length > 0 && (
+          {!compact && features.recentProjects && activeProjects.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 1, paddingLeft: 14, marginBottom: 2 }}>
-              {activeProjects.slice(0, 4).map((proj) => {
+              {activeProjects.slice(0, 3).map((proj) => {
                 const client = clients.find((c) => c.id === proj.clientId);
                 return (
                   <NavLink
@@ -249,14 +249,15 @@ export const Sidebar: React.FC = () => {
               })}
             </div>
           )}
-          <NavItem to="/planner" label="Planner" icon="Calendar" compact={compact} />
-          <NavItem to="/time" label="Time Tracking" icon="Timer" compact={compact} />
+          <NavItem to="/planner" label="Planner" icon="Calendar" compact={compact} featureEnabled={features.planner} />
+          <NavItem to="/time" label="Time Tracking" icon="Timer" compact={compact} featureEnabled={features.timeTracking} />
           <NavItem
             to="/invoices"
             label="Invoices"
             icon="Receipt"
-            badgeCount={openInvoices.length}
+            badgeCount={features.sidebarCounts ? openInvoices.length : undefined}
             compact={compact}
+            featureEnabled={features.invoices}
           />
         </NavSection>
 
@@ -265,7 +266,7 @@ export const Sidebar: React.FC = () => {
             to="/agent"
             label="Co-worker"
             icon="Bot"
-            badgeCount={agentMessages.length}
+            badgeCount={features.sidebarCounts ? agentMessages.length : undefined}
             compact={compact}
             featureEnabled={features.coworker}
           />
@@ -276,11 +277,11 @@ export const Sidebar: React.FC = () => {
             to="/clients"
             label="Clients"
             icon="Contact"
-            badgeCount={activeClients.length}
+            badgeCount={features.sidebarCounts ? activeClients.length : undefined}
             compact={compact}
           />
-          <NavItem to="/portal-home" label="Client Portals" icon="Globe" compact={compact} />
-          <NavItem to="/client-updates" label="Client Updates" icon="Send" compact={compact} />
+          <NavItem to="/portal-home" label="Client Portals" icon="Globe" compact={compact} featureEnabled={features.clientPortals} />
+          <NavItem to="/client-updates" label="Client Updates" icon="Send" compact={compact} featureEnabled={features.clientUpdates} />
         </NavSection>
       </nav>
 

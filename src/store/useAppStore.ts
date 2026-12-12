@@ -48,8 +48,12 @@ import {
 interface AppState {
   // Auth & Shell
   isAuthenticated: boolean;
+  userId: string;
   userName: string;
+  preferredName: string;
   userEmail: string;
+  coworkerAvatar: number;
+  sidebarLogoMark: number;
   themeMode: ThemeMode;
   sidebarCompact: boolean;
   plan: PlanTier;
@@ -57,6 +61,14 @@ interface AppState {
   branding: WorkspaceBranding;
   defaultCurrency: string;
   defaultTaxRate: number;
+  country: string;
+  taxSystem: string;
+  onboardingComplete: boolean;
+  showTimerInTab: boolean;
+  emailCoworkerEnabled: boolean;
+  autoAdvanceAgenda: boolean;
+  projectTypes: string[];
+  teamMembers: { id: string; name: string; email: string; role: 'Admin' | 'Editor' | 'Viewer' }[];
   itemLibrary: { id: string; name: string; description: string; rate: number }[];
 
   // Global Chrome
@@ -92,6 +104,18 @@ interface AppState {
   setPlan: (plan: PlanTier) => void;
   toggleFeature: (key: keyof FeatureFlags) => void;
   updateBranding: (patch: Partial<WorkspaceBranding>) => void;
+  updateProfile: (patch: { userName?: string; preferredName?: string; coworkerAvatar?: number; sidebarLogoMark?: number }) => void;
+  setThemeMode: (mode: ThemeMode) => void;
+  setOnboardingComplete: (complete: boolean) => void;
+  setShowTimerInTab: (show: boolean) => void;
+  setEmailCoworkerEnabled: (enabled: boolean) => void;
+  setAutoAdvanceAgenda: (enabled: boolean) => void;
+  setLocalisation: (patch: { country?: string; defaultCurrency?: string; taxSystem?: string; defaultTaxRate?: number }) => void;
+  addProjectType: (name: string) => void;
+  renameProjectType: (oldName: string, newName: string) => void;
+  removeProjectType: (name: string) => void;
+  inviteTeamMember: (name: string, email: string, role: 'Admin' | 'Editor' | 'Viewer') => void;
+  updateMemberRole: (id: string, role: 'Admin' | 'Editor' | 'Viewer') => void;
 
   setCommandPaletteOpen: (open: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
@@ -162,8 +186,12 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       isAuthenticated: true,
+      userId: '5793747a-6e95-48e4-a52b-cb3a6e45ebd4',
       userName: 'Alex Mercer',
+      preferredName: '',
       userEmail: 'alex@delulustudio.co',
+      coworkerAvatar: 0,
+      sidebarLogoMark: 0,
       themeMode: 'light',
       sidebarCompact: false,
       plan: 'Pro',
@@ -171,6 +199,16 @@ export const useAppStore = create<AppState>()(
       branding: initialBranding,
       defaultCurrency: 'USD',
       defaultTaxRate: 8,
+      country: 'United States',
+      taxSystem: 'No tax',
+      onboardingComplete: true,
+      showTimerInTab: true,
+      emailCoworkerEnabled: false,
+      autoAdvanceAgenda: true,
+      projectTypes: ['Web & App', 'Video & Motion', 'Graphic Design', 'Marketing Campaign', 'Other'],
+      teamMembers: [
+        { id: 'tm1', name: 'Alex Mercer', email: 'alex@delulustudio.co', role: 'Admin' },
+      ],
       itemLibrary: [
         { id: 'lib1', name: 'Brand Identity System', description: 'Logo suite, typography, color & guidelines', rate: 4800 },
         { id: 'lib2', name: 'Web Design & Build', description: 'Responsive marketing site in React/Framer', rate: 6500 },
@@ -217,6 +255,43 @@ export const useAppStore = create<AppState>()(
         })),
       updateBranding: (patch) =>
         set((s) => ({ branding: { ...s.branding, ...patch } })),
+      updateProfile: (patch) => set((s) => ({ ...s, ...patch })),
+      setThemeMode: (themeMode) => set({ themeMode }),
+      setOnboardingComplete: (onboardingComplete) => {
+        set({ onboardingComplete });
+        get().addToast(`Onboarding marked ${onboardingComplete ? 'Complete' : 'Incomplete'}`);
+      },
+      setShowTimerInTab: (showTimerInTab) => set({ showTimerInTab }),
+      setEmailCoworkerEnabled: (emailCoworkerEnabled) => set({ emailCoworkerEnabled }),
+      setAutoAdvanceAgenda: (autoAdvanceAgenda) => set({ autoAdvanceAgenda }),
+      setLocalisation: (patch) => set((s) => ({ ...s, ...patch })),
+      addProjectType: (name) => {
+        if (!name.trim()) return;
+        set((s) => ({ projectTypes: [...s.projectTypes, name.trim()] }));
+        get().addToast(`Added project type "${name.trim()}"`, 'success');
+      },
+      renameProjectType: (oldName, newName) => {
+        if (!newName.trim()) return;
+        set((s) => ({
+          projectTypes: s.projectTypes.map((pt) => (pt === oldName ? newName.trim() : pt)),
+        }));
+        get().addToast(`Renamed "${oldName}" to "${newName.trim()}"`);
+      },
+      removeProjectType: (name) => {
+        set((s) => ({ projectTypes: s.projectTypes.filter((pt) => pt !== name) }));
+        get().addToast(`Removed "${name}"`);
+      },
+      inviteTeamMember: (name, email, role) => {
+        set((s) => ({
+          teamMembers: [...s.teamMembers, { id: uid('tm'), name, email, role }],
+        }));
+        get().addToast(`Invited ${name} (${role})`, 'success');
+      },
+      updateMemberRole: (id, role) => {
+        set((s) => ({
+          teamMembers: s.teamMembers.map((m) => (m.id === id ? { ...m, role } : m)),
+        }));
+      },
 
       setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
       setShortcutsOpen: (open) => set({ shortcutsOpen: open }),

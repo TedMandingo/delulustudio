@@ -19,20 +19,33 @@ import type {
 
 export const initialBranding: WorkspaceBranding = {
   workspaceName: 'Delulu Studio',
+  website: 'delulustudio.co',
   primaryFont: 'Geist',
   headingFont: 'Geist',
   brandColor: '#1C64F5',
   accentColor: '#D1FF6E',
+  backgroundColor: '#FFFFFF',
   logoText: 'Delulu Studio',
 };
 
 export const initialFeatures: FeatureFlags = {
+  today: true,
   leads: true,
   proposals: true,
   research: true,
   meetings: true,
   discover: true,
+  recentProjects: true,
+  planner: true,
+  timeTracking: true,
+  invoices: true,
   coworker: true,
+  clientPortals: true,
+  clientUpdates: true,
+  sidebarSearch: true,
+  sidebarNotifications: true,
+  sidebarCounts: true,
+  sidebarCustomise: true,
 };
 
 export const initialClients: Client[] = [

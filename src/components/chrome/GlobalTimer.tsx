@@ -6,23 +6,38 @@ import { radius, shadow } from '../../theme/tokens';
 export const GlobalTimer: React.FC = () => {
   const runningTaskId = useAppStore((s) => s.runningTaskId);
   const timerStartedAt = useAppStore((s) => s.timerStartedAt);
+  const showTimerInTab = useAppStore((s) => s.showTimerInTab);
   const tasks = useAppStore((s) => s.tasks);
   const stopTimer = useAppStore((s) => s.stopTimer);
 
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    if (!runningTaskId) return;
+    if (!runningTaskId) {
+      document.title = 'MonoDesk — Less Admin. More creative flow.';
+      return;
+    }
     const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      document.title = 'MonoDesk — Less Admin. More creative flow.';
+    };
   }, [runningTaskId]);
 
-  if (!runningTaskId || !timerStartedAt) return null;
-
   const task = tasks.find((t) => t.id === runningTaskId);
-  const totalSec = Math.max(0, Math.floor((now - timerStartedAt) / 1000));
+  const totalSec = runningTaskId && timerStartedAt ? Math.max(0, Math.floor((now - timerStartedAt) / 1000)) : 0;
   const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
   const secs = String(totalSec % 60).padStart(2, '0');
+
+  useEffect(() => {
+    if (runningTaskId && showTimerInTab) {
+      document.title = `${mins}:${secs} · ${task?.title ?? 'Timer'} — MonoDesk`;
+    } else {
+      document.title = 'MonoDesk — Less Admin. More creative flow.';
+    }
+  }, [runningTaskId, showTimerInTab, mins, secs, task?.title]);
+
+  if (!runningTaskId || !timerStartedAt) return null;
 
   return (
     <div
