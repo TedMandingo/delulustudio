@@ -926,6 +926,34 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'monodesk-workspace-v1',
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState as Partial<AppState>) ?? {};
+        const defaultSections = [
+          { id: 'milestones' as const, label: 'Milestones', visible: true },
+          { id: 'scope' as const, label: 'Scope', visible: true },
+          { id: 'deliverables' as const, label: 'Deliverables', visible: true },
+          { id: 'requests' as const, label: 'Requests', visible: true },
+          { id: 'files' as const, label: 'Shared files', visible: true },
+        ];
+        return {
+          ...currentState,
+          ...persisted,
+          features: { ...currentState.features, ...(persisted.features ?? {}) },
+          branding: { ...currentState.branding, ...(persisted.branding ?? {}) },
+          clientPortals: (persisted.clientPortals ?? currentState.clientPortals).map((cp) => ({
+            ...cp,
+            status: cp.status ?? 'Live',
+            updatedAt: cp.updatedAt ?? '2026-12-12',
+            scopeIncluded: cp.scopeIncluded ?? [],
+            scopeExcluded: cp.scopeExcluded ?? [],
+            deliverables: cp.deliverables ?? [],
+            requests: cp.requests ?? [],
+            layoutSections: cp.layoutSections ?? defaultSections,
+            milestones: cp.milestones ?? [],
+            feedback: cp.feedback ?? [],
+          })),
+        };
+      },
       partialize: (state) => ({
         isAuthenticated: state.isAuthenticated,
         userName: state.userName,

@@ -74,23 +74,37 @@ export const ClientPortalPage: React.FC = () => {
 
   if (!portal) return null;
 
+  const milestones = portal.milestones ?? [];
+  const deliverables = portal.deliverables ?? [];
+  const requests = portal.requests ?? [];
+  const scopeIncluded = portal.scopeIncluded ?? [];
+  const scopeExcluded = portal.scopeExcluded ?? [];
+  const layoutSections = portal.layoutSections ?? [
+    { id: 'milestones', label: 'Milestones', visible: true },
+    { id: 'scope', label: 'Scope', visible: true },
+    { id: 'deliverables', label: 'Deliverables', visible: true },
+    { id: 'requests', label: 'Requests', visible: true },
+    { id: 'files', label: 'Shared files', visible: true },
+  ];
+  const feedback = portal.feedback ?? [];
+
   const portalUrl = `${window.location.origin}/client-portal/${portal.slug}`;
   const currentPhase =
-    portal.milestones.find((m) => m.status === 'Pending')?.title ??
-    portal.milestones[portal.milestones.length - 1]?.title ??
+    milestones.find((m) => m.status === 'Pending')?.title ??
+    milestones[milestones.length - 1]?.title ??
     'Brief';
   const waitingCount =
-    portal.deliverables.filter((d) => d.requiresApproval && d.status === 'Pending').length +
-    portal.requests.filter((r) => r.status === 'Pending').length;
-  const approvedMilestones = portal.milestones.filter((m) => m.status === 'Approved').length;
+    deliverables.filter((d) => d.requiresApproval && d.status === 'Pending').length +
+    requests.filter((r) => r.status === 'Pending').length;
+  const approvedMilestones = milestones.filter((m) => m.status === 'Approved').length;
 
   const isSectionVisible = (id: string) =>
-    portal.layoutSections.find((s) => s.id === id)?.visible ?? true;
+    layoutSections.find((s) => s.id === id)?.visible ?? true;
 
   const moveLayoutSection = (idx: number, dir: -1 | 1) => {
     const nextIdx = idx + dir;
-    if (nextIdx < 0 || nextIdx >= portal.layoutSections.length) return;
-    const copy = [...portal.layoutSections];
+    if (nextIdx < 0 || nextIdx >= layoutSections.length) return;
+    const copy = [...layoutSections];
     const [moved] = copy.splice(idx, 1);
     copy.splice(nextIdx, 0, moved);
     updatePortal(portal.id, { layoutSections: copy });
@@ -291,7 +305,7 @@ export const ClientPortalPage: React.FC = () => {
                   <Card padding={16}>
                     <span style={{ ...typography.caption }}>Next milestone</span>
                     <div style={{ ...typography.h3, marginTop: 4 }}>
-                      {approvedMilestones}/{portal.milestones.length} done
+                      {approvedMilestones}/{milestones.length} done
                     </div>
                   </Card>
                   <Card padding={16}>
@@ -307,7 +321,7 @@ export const ClientPortalPage: React.FC = () => {
                   <Card>
                     <h3 style={{ ...typography.h4, margin: '0 0 12px' }}>Project timeline</h3>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {portal.milestones.map((m) => (
+                      {milestones.map((m) => (
                         <Badge
                           key={m.id}
                           dot
@@ -336,7 +350,7 @@ export const ClientPortalPage: React.FC = () => {
                           INCLUDED
                         </div>
                         <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                          {portal.scopeIncluded.map((s, i) => (
+                          {scopeIncluded.map((s, i) => (
                             <li key={i} style={{ ...typography.bodySmall }}>{s}</li>
                           ))}
                         </ul>
@@ -346,7 +360,7 @@ export const ClientPortalPage: React.FC = () => {
                           NOT INCLUDED
                         </div>
                         <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                          {portal.scopeExcluded.map((s, i) => (
+                          {scopeExcluded.map((s, i) => (
                             <li key={i} style={{ ...typography.bodySmall, color: 'var(--type-60)' }}>{s}</li>
                           ))}
                         </ul>
@@ -360,7 +374,7 @@ export const ClientPortalPage: React.FC = () => {
                   <Card>
                     <h3 style={{ ...typography.h4, margin: '0 0 12px' }}>Deliverables</h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {portal.deliverables.map((d) => (
+                      {deliverables.map((d) => (
                         <div
                           key={d.id}
                           style={{
@@ -438,10 +452,10 @@ export const ClientPortalPage: React.FC = () => {
             {clientTab === 'Project Plan' && (
               <Card>
                 <h2 style={{ ...typography.h3, margin: '0 0 14px' }}>
-                  Milestones ({approvedMilestones}/{portal.milestones.length})
+                  Milestones ({approvedMilestones}/{milestones.length})
                 </h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {portal.milestones.map((m) => (
+                  {milestones.map((m) => (
                     <div
                       key={m.id}
                       style={{
@@ -481,7 +495,7 @@ export const ClientPortalPage: React.FC = () => {
                   </p>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {portal.requests
+                    {requests
                       .filter((r) => r.status === 'Pending')
                       .map((r) => (
                         <div key={r.id} style={{ padding: 12, borderRadius: radius.lg, backgroundColor: 'var(--surface-tint)', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -514,10 +528,10 @@ export const ClientPortalPage: React.FC = () => {
               <Card>
                 <h2 style={{ ...typography.h3, margin: '0 0 12px' }}>Messages</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
-                  {portal.feedback.length === 0 ? (
+                  {feedback.length === 0 ? (
                     <p style={{ ...typography.caption, margin: 0 }}>No messages yet.</p>
                   ) : (
-                    portal.feedback.map((fb) => (
+                    feedback.map((fb) => (
                       <div key={fb.id} style={{ padding: 12, borderRadius: radius.xs, backgroundColor: 'var(--surface-tint)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                           <span style={{ ...typography.labelSmall }}>{fb.author}</span>
@@ -558,9 +572,9 @@ export const ClientPortalPage: React.FC = () => {
 
           {setupTab === 'Project plan' && (
             <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <h3 style={{ ...typography.h4, margin: 0 }}>Project timeline ({approvedMilestones} of {portal.milestones.length} complete)</h3>
+              <h3 style={{ ...typography.h4, margin: 0 }}>Project timeline ({approvedMilestones} of {milestones.length} complete)</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {portal.milestones.map((m) => (
+                {milestones.map((m) => (
                   <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: radius.lg, backgroundColor: 'var(--surface-tint)' }}>
                     <span style={{ ...typography.bodyMedium }}>{m.title}</span>
                     <Badge tone={m.status === 'Approved' ? 'green' : 'neutral'}>{m.status}</Badge>
@@ -573,7 +587,7 @@ export const ClientPortalPage: React.FC = () => {
                   if (!newMilestone.trim()) return;
                   updatePortal(portal.id, {
                     milestones: [
-                      ...portal.milestones,
+                      ...milestones,
                       { id: `pm_${Date.now()}`, title: newMilestone.trim(), status: 'Pending' },
                     ],
                   });
@@ -592,7 +606,7 @@ export const ClientPortalPage: React.FC = () => {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={{ ...typography.labelSmall }}>INCLUDED</div>
-                  {portal.scopeIncluded.map((item, idx) => (
+                  {scopeIncluded.map((item, idx) => (
                     <div key={idx} style={{ padding: '8px 10px', borderRadius: radius.xs, backgroundColor: 'var(--surface-tint)', ...typography.bodySmall }}>
                       {item}
                     </div>
@@ -604,7 +618,7 @@ export const ClientPortalPage: React.FC = () => {
                       variant="secondary"
                       onClick={() => {
                         if (!newScopeInc.trim()) return;
-                        updatePortal(portal.id, { scopeIncluded: [...portal.scopeIncluded, newScopeInc.trim()] });
+                        updatePortal(portal.id, { scopeIncluded: [...scopeIncluded, newScopeInc.trim()] });
                         setNewScopeInc('');
                       }}
                     >
@@ -615,7 +629,7 @@ export const ClientPortalPage: React.FC = () => {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={{ ...typography.labelSmall }}>NOT INCLUDED</div>
-                  {portal.scopeExcluded.map((item, idx) => (
+                  {scopeExcluded.map((item, idx) => (
                     <div key={idx} style={{ padding: '8px 10px', borderRadius: radius.xs, backgroundColor: 'var(--surface-tint)', ...typography.bodySmall }}>
                       {item}
                     </div>
@@ -627,7 +641,7 @@ export const ClientPortalPage: React.FC = () => {
                       variant="secondary"
                       onClick={() => {
                         if (!newScopeExc.trim()) return;
-                        updatePortal(portal.id, { scopeExcluded: [...portal.scopeExcluded, newScopeExc.trim()] });
+                        updatePortal(portal.id, { scopeExcluded: [...scopeExcluded, newScopeExc.trim()] });
                         setNewScopeExc('');
                       }}
                     >
@@ -642,12 +656,12 @@ export const ClientPortalPage: React.FC = () => {
           {setupTab === 'Deliverables' && (
             <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ ...typography.h4, margin: 0 }}>Deliverables ({portal.deliverables.length})</h3>
+                <h3 style={{ ...typography.h4, margin: 0 }}>Deliverables ({deliverables.length})</h3>
                 <Button size="sm" leadingIcon="Plus" onClick={() => setDelivModalOpen(true)}>
                   Add Deliverable
                 </Button>
               </div>
-              {portal.deliverables.map((d) => (
+              {deliverables.map((d) => (
                 <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', borderRadius: radius.lg, backgroundColor: 'var(--surface-tint)' }}>
                   <div>
                     <div style={{ ...typography.bodyMedium, fontWeight: 600 }}>{d.name}</div>
@@ -662,7 +676,7 @@ export const ClientPortalPage: React.FC = () => {
           {setupTab === 'Requests' && (
             <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <h3 style={{ ...typography.h4, margin: 0 }}>Requests ({portal.requests.length})</h3>
+                <h3 style={{ ...typography.h4, margin: 0 }}>Requests ({requests.length})</h3>
                 <Button size="sm" leadingIcon="Plus" onClick={() => setReqModalOpen(true)}>
                   Add Request
                 </Button>
@@ -682,7 +696,7 @@ export const ClientPortalPage: React.FC = () => {
                   </Button>
                 ))}
               </div>
-              {portal.requests.map((r) => (
+              {requests.map((r) => (
                 <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', borderRadius: radius.lg, backgroundColor: 'var(--surface-tint)' }}>
                   <div>
                     <div style={{ ...typography.bodyMedium, fontWeight: 600 }}>{r.title}</div>
@@ -700,7 +714,7 @@ export const ClientPortalPage: React.FC = () => {
               <p style={{ ...typography.caption, margin: 0 }}>
                 Changes apply to the live portal immediately.
               </p>
-              {portal.layoutSections.map((sec, idx) => (
+              {layoutSections.map((sec, idx) => (
                 <div
                   key={sec.id}
                   style={{
@@ -720,7 +734,7 @@ export const ClientPortalPage: React.FC = () => {
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={idx === portal.layoutSections.length - 1}
+                      disabled={idx === layoutSections.length - 1}
                       onClick={() => moveLayoutSection(idx, 1)}
                     >
                       ↓
@@ -730,7 +744,7 @@ export const ClientPortalPage: React.FC = () => {
                       variant={sec.visible ? 'primary' : 'secondary'}
                       onClick={() =>
                         updatePortal(portal.id, {
-                          layoutSections: portal.layoutSections.map((s) =>
+                          layoutSections: layoutSections.map((s) =>
                             s.id === sec.id ? { ...s, visible: !s.visible } : s
                           ),
                         })

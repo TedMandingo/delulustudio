@@ -165,8 +165,11 @@ export const PortalHomePage: React.FC = () => {
           {portals.map((portal) => {
             const client = clients.find((c) => c.id === portal.clientId);
             const project = projects.find((p) => p.id === portal.projectId);
-            const approved = portal.milestones.filter((m) => m.status === 'Approved').length;
-            const pendingApprovals = portal.deliverables.filter((d) => d.status === 'Pending').length;
+            const milestones = portal.milestones ?? [];
+            const deliverables = portal.deliverables ?? [];
+            const approved = milestones.filter((m) => m.status === 'Approved').length;
+            const pendingApprovals = deliverables.filter((d) => d.status === 'Pending').length;
+            const status = portal.status ?? 'Live';
 
             return (
               <Card
@@ -183,7 +186,7 @@ export const PortalHomePage: React.FC = () => {
                       <div style={{ ...typography.captionSmall }}>{project?.name ?? portal.slug}</div>
                     </div>
                   </div>
-                  <Badge tone={portal.status === 'Live' ? 'green' : 'neutral'}>{portal.status}</Badge>
+                  <Badge tone={status === 'Live' ? 'green' : 'neutral'}>{status}</Badge>
                 </div>
 
                 <p style={{ ...typography.bodySmall, color: 'var(--type-60)', margin: 0 }}>
@@ -192,7 +195,7 @@ export const PortalHomePage: React.FC = () => {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ ...typography.monoXs, color: 'var(--type-60)' }}>
-                    {approved}/{portal.milestones.length} milestones · {pendingApprovals} pending
+                    {approved}/{milestones.length} milestones · {pendingApprovals} pending
                   </span>
                   <span style={{ ...typography.captionSmall, color: 'var(--blue-ribbon)', fontWeight: 600 }}>
                     Open →
