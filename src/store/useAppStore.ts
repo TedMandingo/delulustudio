@@ -85,6 +85,7 @@ interface AppState {
   leads: Lead[];
   leadColumns: LeadColumn[];
   projects: Project[];
+  projectTemplates: { id: string; name: string; projectType: string; tasks: string[] }[];
   tasks: Task[];
   timeEntries: TimeEntry[];
   proposals: Proposal[];
@@ -144,8 +145,13 @@ interface AppState {
 
   // Projects & Tasks
   addProject: (project: Omit<Project, 'id' | 'archived' | 'files'>) => Project;
+  updateProject: (id: string, patch: Partial<Project>) => void;
+  duplicateProject: (id: string) => Project | null;
+  saveProjectAsTemplate: (id: string, name?: string) => void;
   archiveProject: (id: string, archived?: boolean) => void;
   addTask: (task: Omit<Task, 'id' | 'trackedMinutes'>) => void;
+  updateTask: (taskId: string, patch: Partial<Task>) => void;
+  deleteTask: (taskId: string) => void;
   updateTaskStatus: (taskId: string, status: TaskStatus) => void;
   setTaskPlannedDay: (taskId: string, day: WeekDay) => void;
 
@@ -248,6 +254,7 @@ export const useAppStore = create<AppState>()(
         { id: 'col_lost', title: 'Lost', color: '#FF4306', fixed: true },
       ],
       projects: initialProjects,
+      projectTemplates: [],
       tasks: initialTasks,
       timeEntries: initialTimeEntries,
       proposals: initialProposals,
@@ -488,6 +495,47 @@ export const useAppStore = create<AppState>()(
         return proj;
       },
 
+      updateProject: (id, patch) => {
+        set((s) => ({
+          projects: s.projects.map((p) =>
+            p.id === id ? { ...p, ...patch, updatedAt: new Date().toISOString().slice(0, 10) } : p
+          ),
+        }));
+      },
+
+      duplicateProject: (id) => {
+        const orig = get().projects.find((p) => p.id === id);
+        if (!orig) return null;
+        const copy = get().addProject({
+          clientId: orig.clientId,
+          name: `${orig.name} (Copy)`,
+          projectType: orig.projectType,
+          status: orig.status,
+          statusColor: orig.statusColor,
+          dueDate: orig.dueDate,
+          budget: orig.budget,
+          billingType: orig.billingType,
+          overview: orig.overview,
+          milestones: orig.milestones ?? ['Brief', 'Concept', 'Design', 'Revisions', 'Handoff'],
+        });
+        get().addToast(`Duplicated "${orig.name}"`, 'success');
+        return copy;
+      },
+
+      saveProjectAsTemplate: (id, name) => {
+        const proj = get().projects.find((p) => p.id === id);
+        if (!proj) return;
+        const projTasks = get().tasks.filter((t) => t.projectId === id).map((t) => t.title);
+        const tpl = {
+          id: uid('ptp'),
+          name: name?.trim() || `${proj.name} Template`,
+          projectType: proj.projectType ?? 'Other',
+          tasks: projTasks.length ? projTasks : ['Kickoff & Brief', 'Core Design', 'Final Handoff'],
+        };
+        set((s) => ({ projectTemplates: [tpl, ...s.projectTemplates] }));
+        get().addToast(`Saved "${tpl.name}" as template`, 'success');
+      },
+
       archiveProject: (id, archived = true) => {
         set((s) => ({
           projects: s.projects.map((p) => (p.id === id ? { ...p, archived } : p)),
@@ -503,6 +551,19 @@ export const useAppStore = create<AppState>()(
         };
         set((s) => ({ tasks: [task, ...s.tasks] }));
         get().addToast(`Task "${task.title}" created`, 'success');
+      },
+
+      updateTask: (taskId, patch) => {
+        set((s) => ({
+          tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t)),
+        }));
+      },
+
+      deleteTask: (taskId) => {
+        set((s) => ({
+          tasks: s.tasks.filter((t) => t.id !== taskId),
+        }));
+        get().addToast('Task removed');
       },
 
       updateTaskStatus: (taskId, status) => {

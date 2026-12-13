@@ -86,7 +86,7 @@ export interface Lead {
   archived: boolean;
 }
 
-export type ProjectStatus = 'Active' | 'In Review' | 'On Hold' | 'Completed';
+export type ProjectStatus = 'Active' | 'Paused' | 'Done' | 'In Review' | 'On Hold' | 'Completed';
 
 export interface ProjectFile {
   id: string;
@@ -99,26 +99,50 @@ export interface Project {
   id: string;
   clientId: string;
   name: string;
+  projectType?: string;
   status: ProjectStatus;
   statusColor: string;
   dueDate: string;
+  showDueReminder?: boolean;
   budget: number;
+  billingType?: 'Fixed Price' | 'Hourly' | 'Retainer' | 'No Budget';
+  overview?: string;
+  milestones?: string[];
+  updatedAt?: string;
   archived: boolean;
   files: ProjectFile[];
 }
 
-export type TaskStatus = 'Todo' | 'In Progress' | 'Review' | 'Done';
+export type TaskStatus = 'To Do' | 'Doing' | 'Done' | 'Todo' | 'In Progress' | 'Review';
 export type WeekDay = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
+
+export interface TaskSubtask {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface TaskComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
 
 export interface Task {
   id: string;
   projectId: string;
   title: string;
+  description?: string;
+  milestone?: string;
   status: TaskStatus;
   assignee: string;
   dueDate: string;
   labels: string[];
   trackedMinutes: number;
+  estimatedMinutes?: number;
+  subtasks?: TaskSubtask[];
+  comments?: TaskComment[];
   plannedDay?: WeekDay;
   scheduledTime?: string;
   isTodayFocus?: boolean;
