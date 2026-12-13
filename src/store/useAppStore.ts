@@ -11,6 +11,7 @@ import type {
   Invoice,
   InvoiceStatus,
   Lead,
+  LeadColumn,
   LeadStage,
   Meeting,
   PlanTier,
@@ -82,6 +83,7 @@ interface AppState {
   // Domain Data
   clients: Client[];
   leads: Lead[];
+  leadColumns: LeadColumn[];
   projects: Project[];
   tasks: Task[];
   timeEntries: TimeEntry[];
@@ -131,8 +133,12 @@ interface AppState {
   archiveClient: (id: string, archived?: boolean) => void;
 
   // Leads
-  addLead: (lead: Omit<Lead, 'id' | 'updatedAt' | 'archived'>) => void;
+  addLead: (lead: Omit<Lead, 'id' | 'updatedAt' | 'archived'>) => Lead;
+  updateLead: (id: string, patch: Partial<Lead>) => void;
   moveLeadStage: (id: string, stage: LeadStage) => void;
+  archiveLead: (id: string, archived?: boolean) => void;
+  addLeadColumn: (title: string, color: string, afterColumnTitle: string) => void;
+  renameLeadColumn: (id: string, title: string) => void;
   convertLeadToClientAndProject: (leadId: string) => { clientId: string; projectId: string } | null;
 
   // Projects & Tasks
@@ -224,6 +230,14 @@ export const useAppStore = create<AppState>()(
 
       clients: initialClients,
       leads: initialLeads,
+      leadColumns: [
+        { id: 'col_new', title: 'New', color: '#1C64F5' },
+        { id: 'col_contacted', title: 'Contacted', color: '#8B2BB3' },
+        { id: 'col_qualified', title: 'Qualified', color: '#FCA611' },
+        { id: 'col_proposal', title: 'Proposal sent', color: '#D972FF' },
+        { id: 'col_won', title: 'Won', color: '#00DE48', fixed: true },
+        { id: 'col_lost', title: 'Lost', color: '#FF4306', fixed: true },
+      ],
       projects: initialProjects,
       tasks: initialTasks,
       timeEntries: initialTimeEntries,
@@ -355,19 +369,71 @@ export const useAppStore = create<AppState>()(
       },
 
       addLead: (leadData) => {
+        const userName = get().userName;
         const lead: Lead = {
           ...leadData,
           id: uid('l'),
-          updatedAt: 'Just now',
+          updatedAt: 'Added just now',
+          addedAt: new Date().toISOString().slice(0, 10),
+          activityLog: [{ id: uid('la'), text: `${userName} added this lead`, date: 'Just now' }],
           archived: false,
         };
         set((s) => ({ leads: [lead, ...s.leads] }));
         get().addToast(`Lead "${lead.name}" added`, 'success');
+        return lead;
+      },
+
+      updateLead: (id, patch) => {
+        set((s) => ({
+          leads: s.leads.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        }));
       },
 
       moveLeadStage: (id, stage) => {
+        const userName = get().userName;
         set((s) => ({
-          leads: s.leads.map((l) => (l.id === id ? { ...l, stage, updatedAt: 'Just now' } : l)),
+          leads: s.leads.map((l) =>
+            l.id === id
+              ? {
+                  ...l,
+                  stage,
+                  updatedAt: `Moved to ${stage} just now`,
+                  activityLog: [
+                    { id: uid('la'), text: `${userName} moved it to ${stage}`, date: 'Just now' },
+                    ...(l.activityLog ?? []),
+                  ],
+                }
+              : l
+          ),
+        }));
+      },
+
+      archiveLead: (id, archived = true) => {
+        set((s) => ({
+          leads: s.leads.map((l) => (l.id === id ? { ...l, archived } : l)),
+        }));
+        get().addToast(archived ? 'Lead archived' : 'Lead restored');
+      },
+
+      addLeadColumn: (title, color, afterColumnTitle) => {
+        set((s) => {
+          const newCol: LeadColumn = { id: uid('col'), title: title.trim(), color };
+          const idx = s.leadColumns.findIndex((c) => c.title === afterColumnTitle);
+          const next = [...s.leadColumns];
+          next.splice(idx >= 0 ? idx + 1 : 0, 0, newCol);
+          return { leadColumns: next };
+        });
+        get().addToast(`Added column "${title.trim()}"`, 'success');
+      },
+
+      renameLeadColumn: (id, title) => {
+        if (!title.trim()) return;
+        const col = get().leadColumns.find((c) => c.id === id);
+        if (!col || col.fixed) return;
+        const oldTitle = col.title;
+        set((s) => ({
+          leadColumns: s.leadColumns.map((c) => (c.id === id ? { ...c, title: title.trim() } : c)),
+          leads: s.leads.map((l) => (l.stage === oldTitle ? { ...l, stage: title.trim() } : l)),
         }));
       },
 

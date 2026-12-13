@@ -45,17 +45,33 @@ export interface Client {
   preferences: string;
 }
 
-export type LeadStage = 'New' | 'Qualified' | 'Proposal Sent' | 'Negotiating' | 'Won' | 'Lost';
+export type LeadStage = 'New' | 'Contacted' | 'Qualified' | 'Proposal sent' | 'Won' | 'Lost' | string;
+
+export interface LeadColumn {
+  id: string;
+  title: string;
+  color: string;
+  fixed?: boolean;
+}
 
 export interface Lead {
   id: string;
   name: string;
   company: string;
+  role?: string;
   email: string;
+  phone?: string;
+  website?: string;
   value: number;
   stage: LeadStage;
   source: string;
   updatedAt: string;
+  addedAt?: string;
+  notes?: string;
+  sizing?: { hours: number; days: number; months: number };
+  proposalId?: string;
+  researchId?: string;
+  activityLog?: { id: string; text: string; date: string }[];
   archived: boolean;
 }
 
