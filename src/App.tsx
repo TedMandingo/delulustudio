@@ -153,6 +153,7 @@ const AppRoutes: React.FC = () => {
                 <Route path="/meetings/:id/agenda" element={wrap('Meeting Agenda', <MeetingsPage />)} />
                 <Route path="/research" element={wrap('Research', <ResearchPage />)} />
                 <Route path="/research/archived" element={wrap('Archived Research', <ResearchPage />)} />
+                <Route path="/research/:id" element={wrap('Research Report', <ResearchPage />)} />
                 <Route path="/research-reports" element={wrap('Research Reports', <ResearchPage />)} />
                 <Route path="/agent" element={wrap('Co-worker', <AgentPage />)} />
                 <Route path="/agent/new" element={wrap('Co-worker', <AgentPage />)} />

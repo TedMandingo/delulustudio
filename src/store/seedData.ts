@@ -442,13 +442,38 @@ export const initialResearch: ResearchReport[] = [
   {
     id: 'r1',
     businessName: 'Taro Botanicals',
-    url: 'https://tarobotanicals.com',
+    url: 'tarobotanicals.com',
+    links: ['https://tarobotanicals.com', 'https://instagram.com/tarobotanicals'],
+    focus: 'Retail expansion positioning and packaging differentiation',
+    status: 'Ready',
+    usedInMeetings: 'Not used yet',
     createdAt: '2026-12-06',
     brandSummary:
       'Small-batch adaptogenic skincare brand with earthy editorial photography, muted sage palette, and apothecary-inspired packaging.',
     marketSummary:
       'Positioned in the $38–$74 clean-beauty tier. Strong DTC repeat rate; opportunity to sharpen shelf differentiation for retail expansion.',
     competitors: ['Aesop', 'Youth To The People', 'Fable & Mane', 'Osea Malibu'],
+    palette: [
+      { name: 'Sage Leaf', hex: '#4A6B53' },
+      { name: 'Warm Sand', hex: '#E7C9AA' },
+      { name: 'Charcoal', hex: '#272727' },
+    ],
+    offerings: [
+      { name: 'Adaptogen Barrier Serum', price: '$54', idealFor: 'Daily hydration & sensitive skin' },
+      { name: 'Botanical Cleansing Balm', price: '$42', idealFor: 'Evening double-cleanse' },
+    ],
+    kpis: [
+      { label: 'Est. Price Tier', value: '$38–$74' },
+      { label: 'Repeat Purchase', value: '~42%' },
+      { label: 'Core Channels', value: 'DTC + Boutique' },
+    ],
+    swot: {
+      strengths: ['Distinctive apothecary storytelling', 'High-margin hero SKU'],
+      weaknesses: ['Limited retail shelf signage', 'Low shade/size hierarchy'],
+      opportunities: ['Boutique wholesale kit', 'Refillable pouch system'],
+      threats: ['Crowded clean-beauty aisle', 'Rising paid social CAC'],
+    },
+    sources: ['https://tarobotanicals.com', 'https://tarobotanicals.com/pages/about'],
     archived: false,
   },
 ];

@@ -228,14 +228,35 @@ export interface Meeting {
   archived: boolean;
 }
 
+export type ResearchStatus =
+  | 'Finding links'
+  | 'Confirm links'
+  | 'Researching'
+  | 'Ready'
+  | 'Needs attention';
+
 export interface ResearchReport {
   id: string;
   businessName: string;
   url: string;
+  links?: string[];
+  focus?: string;
+  status: ResearchStatus;
+  usedInMeetings?: string;
   createdAt: string;
   brandSummary: string;
   marketSummary: string;
   competitors: string[];
+  palette?: { name: string; hex: string }[];
+  offerings?: { name: string; price: string; idealFor: string }[];
+  kpis?: { label: string; value: string }[];
+  swot?: {
+    strengths: string[];
+    weaknesses: string[];
+    opportunities: string[];
+    threats: string[];
+  };
+  sources?: string[];
   archived: boolean;
 }
 

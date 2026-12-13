@@ -170,7 +170,9 @@ interface AppState {
   updateMeeting: (id: string, patch: Partial<Meeting>) => void;
 
   // Research
-  addResearchReport: (businessName: string, url: string) => ResearchReport;
+  addResearchReport: (businessName: string, url: string, links?: string[], focus?: string) => ResearchReport;
+  updateResearchReport: (id: string, patch: Partial<ResearchReport>) => void;
+  archiveResearchReport: (id: string, archived?: boolean) => void;
 
   // Client Updates
   addClientUpdate: (update: Omit<ClientUpdate, 'id' | 'sentAt'>) => void;
@@ -641,20 +643,57 @@ export const useAppStore = create<AppState>()(
         }));
       },
 
-      addResearchReport: (businessName, url) => {
+      addResearchReport: (businessName, url, links, focus) => {
+        const cleanDomain = url.replace(/^https?:\/\//, '').split('/')[0] || url;
         const report: ResearchReport = {
           id: uid('r'),
           businessName,
-          url,
+          url: cleanDomain,
+          links: links && links.length > 0 ? links : [url],
+          focus,
+          status: 'Ready',
+          usedInMeetings: 'Not used yet',
           createdAt: new Date().toISOString().slice(0, 10),
-          brandSummary: `${businessName} (${url}) presents a modern digital identity with clear positioning in its category and strong visual hierarchy.`,
+          brandSummary: `${businessName} (${cleanDomain}) presents a modern digital identity with clear positioning in its category and strong visual hierarchy.`,
           marketSummary: `Growing mid-market segment with opportunities in direct-to-consumer storytelling and high-contrast digital touchpoints.`,
           competitors: [`${businessName} Peer A`, `${businessName} Peer B`, 'Category Leader Co.'],
+          palette: [
+            { name: 'Primary', hex: '#1C64F5' },
+            { name: 'Charcoal', hex: '#343434' },
+            { name: 'Warm Tint', hex: '#F5F6F6' },
+          ],
+          offerings: [
+            { name: 'Core Offering', price: 'Custom', idealFor: 'Primary target segment' },
+          ],
+          kpis: [
+            { label: 'Positioning', value: 'Mid–Premium' },
+            { label: 'Digital Presence', value: 'Active' },
+          ],
+          swot: {
+            strengths: ['Clear core value proposition'],
+            weaknesses: ['Opportunity to sharpen visual differentiation'],
+            opportunities: ['Bundled service or digital upgrade'],
+            threats: ['Category incumbents'],
+          },
+          sources: links && links.length > 0 ? links : [url],
           archived: false,
         };
         set((s) => ({ researchReports: [report, ...s.researchReports] }));
         get().addToast(`Research report generated for ${businessName}`, 'success');
         return report;
+      },
+
+      updateResearchReport: (id, patch) => {
+        set((s) => ({
+          researchReports: s.researchReports.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+        }));
+      },
+
+      archiveResearchReport: (id, archived = true) => {
+        set((s) => ({
+          researchReports: s.researchReports.map((r) => (r.id === id ? { ...r, archived } : r)),
+        }));
+        get().addToast(archived ? 'Research report archived' : 'Research report restored');
       },
 
       addClientUpdate: (updateData) => {
