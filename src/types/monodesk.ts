@@ -296,12 +296,44 @@ export interface PortalFeedback {
   createdAt: string;
 }
 
+export interface PortalDeliverable {
+  id: string;
+  name: string;
+  dueDate?: string;
+  url?: string;
+  requiresApproval: boolean;
+  status: 'Pending' | 'Approved' | 'Changes Requested';
+  comment?: string;
+}
+
+export interface PortalRequest {
+  id: string;
+  title: string;
+  description?: string;
+  dueDate?: string;
+  status: 'Pending' | 'Submitted';
+  response?: string;
+}
+
+export interface PortalLayoutSection {
+  id: 'milestones' | 'scope' | 'deliverables' | 'requests' | 'files';
+  label: string;
+  visible: boolean;
+}
+
 export interface ClientPortal {
   id: string;
   clientId: string;
   projectId: string;
   slug: string;
+  status: 'Live' | 'Not set up';
+  updatedAt: string;
   welcomeNote: string;
+  scopeIncluded: string[];
+  scopeExcluded: string[];
+  deliverables: PortalDeliverable[];
+  requests: PortalRequest[];
+  layoutSections: PortalLayoutSection[];
   milestones: PortalMilestone[];
   feedback: PortalFeedback[];
 }

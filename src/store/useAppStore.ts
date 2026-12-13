@@ -179,6 +179,12 @@ interface AppState {
   addClientUpdate: (update: Omit<ClientUpdate, 'id' | 'sentAt'>) => void;
 
   // Client Portal
+  createPortalForProject: (projectId: string) => ClientPortal | null;
+  updatePortal: (portalId: string, patch: Partial<ClientPortal>) => void;
+  addPortalDeliverable: (portalId: string, deliverable: { name: string; dueDate?: string; url?: string; requiresApproval: boolean; comment?: string }) => void;
+  updatePortalDeliverableStatus: (portalId: string, deliverableId: string, status: 'Approved' | 'Changes Requested') => void;
+  addPortalRequest: (portalId: string, request: { title: string; description?: string; dueDate?: string }) => void;
+  submitPortalRequest: (portalId: string, requestId: string, response: string) => void;
   updatePortalMilestone: (portalId: string, milestoneId: string, status: 'Approved' | 'Changes Requested') => void;
   addPortalFeedback: (portalId: string, author: string, text: string) => void;
 
@@ -711,6 +717,119 @@ export const useAppStore = create<AppState>()(
         };
         set((s) => ({ clientUpdates: [u, ...s.clientUpdates] }));
         get().addToast('Client update sent', 'success');
+      },
+
+      createPortalForProject: (projectId) => {
+        const proj = get().projects.find((p) => p.id === projectId);
+        if (!proj) return null;
+        const existing = get().clientPortals.find((cp) => cp.projectId === projectId);
+        if (existing) return existing;
+        const client = get().clients.find((c) => c.id === proj.clientId);
+        const slug = proj.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const portal: ClientPortal = {
+          id: uid('cp'),
+          clientId: proj.clientId,
+          projectId: proj.id,
+          slug,
+          status: 'Live',
+          updatedAt: new Date().toISOString().slice(0, 10),
+          welcomeNote: `Welcome ${client?.contactName?.split(' ')[0] ?? 'there'} — track milestones, deliverables, and requests for ${proj.name}.`,
+          scopeIncluded: ['Core project deliverables', 'Weekly status updates'],
+          scopeExcluded: ['Out-of-scope change requests'],
+          deliverables: [],
+          requests: [],
+          layoutSections: [
+            { id: 'milestones', label: 'Milestones', visible: true },
+            { id: 'scope', label: 'Scope', visible: true },
+            { id: 'deliverables', label: 'Deliverables', visible: true },
+            { id: 'requests', label: 'Requests', visible: true },
+            { id: 'files', label: 'Shared files', visible: true },
+          ],
+          milestones: [
+            { id: uid('pm'), title: 'Brief', status: 'Approved' },
+            { id: uid('pm'), title: 'Concept', status: 'Pending' },
+            { id: uid('pm'), title: 'Design', status: 'Pending' },
+            { id: uid('pm'), title: 'Revisions', status: 'Pending' },
+            { id: uid('pm'), title: 'Handoff', status: 'Pending' },
+          ],
+          feedback: [],
+        };
+        set((s) => ({ clientPortals: [portal, ...s.clientPortals] }));
+        get().addToast(`Client portal created for ${proj.name}`, 'success');
+        return portal;
+      },
+
+      updatePortal: (portalId, patch) => {
+        set((s) => ({
+          clientPortals: s.clientPortals.map((cp) =>
+            cp.id === portalId ? { ...cp, ...patch, updatedAt: new Date().toISOString().slice(0, 10) } : cp
+          ),
+        }));
+      },
+
+      addPortalDeliverable: (portalId, deliv) => {
+        set((s) => ({
+          clientPortals: s.clientPortals.map((cp) =>
+            cp.id === portalId
+              ? {
+                  ...cp,
+                  updatedAt: new Date().toISOString().slice(0, 10),
+                  deliverables: [
+                    { ...deliv, id: uid('pd'), status: 'Pending' },
+                    ...cp.deliverables,
+                  ],
+                }
+              : cp
+          ),
+        }));
+        get().addToast(`Deliverable "${deliv.name}" added`, 'success');
+      },
+
+      updatePortalDeliverableStatus: (portalId, deliverableId, status) => {
+        set((s) => ({
+          clientPortals: s.clientPortals.map((cp) =>
+            cp.id === portalId
+              ? {
+                  ...cp,
+                  deliverables: cp.deliverables.map((d) =>
+                    d.id === deliverableId ? { ...d, status } : d
+                  ),
+                }
+              : cp
+          ),
+        }));
+        get().addToast(`Deliverable marked "${status}"`, 'success');
+      },
+
+      addPortalRequest: (portalId, req) => {
+        set((s) => ({
+          clientPortals: s.clientPortals.map((cp) =>
+            cp.id === portalId
+              ? {
+                  ...cp,
+                  updatedAt: new Date().toISOString().slice(0, 10),
+                  requests: [{ ...req, id: uid('prq'), status: 'Pending' }, ...cp.requests],
+                }
+              : cp
+          ),
+        }));
+        get().addToast(`Request "${req.title}" added`, 'success');
+      },
+
+      submitPortalRequest: (portalId, requestId, response) => {
+        set((s) => ({
+          clientPortals: s.clientPortals.map((cp) =>
+            cp.id === portalId
+              ? {
+                  ...cp,
+                  requests: cp.requests.map((r) =>
+                    r.id === requestId ? { ...r, status: 'Submitted', response } : r
+                  ),
+                }
+              : cp
+          ),
+        }));
+        get().addToast('Request response submitted', 'success');
       },
 
       updatePortalMilestone: (portalId, milestoneId, status) => {

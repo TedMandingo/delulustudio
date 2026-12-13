@@ -146,7 +146,7 @@ const AppRoutes: React.FC = () => {
                 <Route path="/invoices/archived" element={wrap('Archived Invoices', <InvoicesPage />)} />
                 <Route path="/invoices/recurring" element={wrap('Recurring Invoices', <InvoicesPage />)} />
                 <Route path="/portal-home" element={wrap('Client Portals', <PortalHomePage />)} />
-                <Route path="/client-portal" element={wrap('Client Portal', <ClientPortalPage />)} />
+                <Route path="/client-portal" element={wrap('Client Portals', <PortalHomePage />)} />
                 <Route path="/client-portal/:slug" element={wrap('Client Portal', <ClientPortalPage />)} />
                 <Route path="/client-updates" element={wrap('Client Updates', <ClientUpdatesPage />)} />
                 <Route path="/meetings" element={wrap('Meetings', <MeetingsPage />)} />
