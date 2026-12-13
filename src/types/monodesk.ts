@@ -37,12 +37,23 @@ export interface Client {
   name: string;
   website: string;
   industry: string;
+  location?: string;
+  description?: string;
   contactName: string;
   contactEmail: string;
   avatarColor: string;
   addedAt: string;
   archived: boolean;
   preferences: string;
+  socials?: string[];
+  brandTagline?: string;
+  brandMission?: string;
+  brandAudience?: string;
+  brandColors?: string[];
+  brandHeadingsFont?: string;
+  brandBodyFont?: string;
+  brandTone?: string;
+  brandPersonality?: [number, number, number, number, number];
 }
 
 export type LeadStage = 'New' | 'Contacted' | 'Qualified' | 'Proposal sent' | 'Won' | 'Lost' | string;

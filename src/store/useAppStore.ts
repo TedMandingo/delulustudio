@@ -130,6 +130,7 @@ interface AppState {
 
   // Clients
   addClient: (client: Omit<Client, 'id' | 'addedAt' | 'archived'>) => Client;
+  updateClient: (id: string, patch: Partial<Client>) => void;
   archiveClient: (id: string, archived?: boolean) => void;
 
   // Leads
@@ -361,6 +362,12 @@ export const useAppStore = create<AppState>()(
         set((s) => ({ clients: [newClient, ...s.clients] }));
         get().addToast(`Client "${newClient.name}" added`, 'success');
         return newClient;
+      },
+
+      updateClient: (id, patch) => {
+        set((s) => ({
+          clients: s.clients.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        }));
       },
 
       archiveClient: (id, archived = true) => {

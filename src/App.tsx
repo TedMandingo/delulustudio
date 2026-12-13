@@ -137,6 +137,7 @@ const AppRoutes: React.FC = () => {
                 <Route path="/time" element={wrap('Time Tracking', <TimeTrackingPage />)} />
                 <Route path="/clients" element={wrap('Clients', <ClientsPage />)} />
                 <Route path="/clients/archived" element={wrap('Archived Clients', <ClientsPage />)} />
+                <Route path="/clients/:id" element={wrap('Client Detail', <ClientsPage />)} />
                 <Route path="/leads" element={wrap('Leads', <LeadsPage />)} />
                 <Route path="/leads/archived" element={wrap('Archived Leads', <LeadsPage />)} />
                 <Route path="/proposals" element={wrap('Proposals', <ProposalsPage />)} />
