@@ -651,44 +651,26 @@ export const LeadsPage: React.FC = () => {
                     ))
                   )}
 
-                  {/* Quick-Add Lead */}
-                  {quickAddStage === col.title ? (
-                    <Card padding={10} cardRadius={radius.lg} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <Input
-                        autoFocus
-                        value={quickAddTitle}
-                        onChange={(e) => setQuickAddTitle(e.target.value)}
-                        placeholder="Company or person or project..."
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleQuickAddSubmit(col.title);
-                          if (e.key === 'Escape') setQuickAddStage(null);
-                        }}
-                      />
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <Button
-                          size="sm"
-                          disabled={!quickAddTitle.trim()}
-                          onClick={() => handleQuickAddSubmit(col.title)}
-                        >
-                          Save
-                        </Button>
-                        <IconButton icon="X" label="Cancel" size={32} onClick={() => setQuickAddStage(null)} />
-                      </div>
-                    </Card>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      leadingIcon="Plus"
-                      onClick={() => {
-                        setQuickAddStage(col.title);
-                        setQuickAddTitle('');
-                      }}
-                      style={{ justifyContent: 'flex-start', color: 'var(--type-60)' }}
-                    >
-                      Add lead
-                    </Button>
-                  )}
+                  {/* Add Lead -> opens full Lead modal */}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leadingIcon="Plus"
+                    onClick={() => {
+                      const created = addLead({
+                        name: 'Untitled lead',
+                        company: '',
+                        email: '',
+                        value: 0,
+                        stage: col.title,
+                        source: '',
+                      });
+                      setSelectedLeadId(created.id);
+                    }}
+                    style={{ justifyContent: 'flex-start', color: 'var(--type-60)' }}
+                  >
+                    Add lead
+                  </Button>
                 </div>
               );
             })}
@@ -784,120 +766,185 @@ export const LeadsPage: React.FC = () => {
         maxWidth={920}
       >
         {selectedLead && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {/* Header */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* Header with gradient circle avatar + editable title */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <input
-                value={selectedLead.name}
-                onChange={(e) => updateLead(selectedLead.id, { name: e.target.value })}
-                placeholder="Company or lead name"
-                style={{
-                  flex: 1,
-                  border: 'none',
-                  outline: 'none',
-                  backgroundColor: 'transparent',
-                  color: 'var(--type)',
-                  ...typography.h2,
-                }}
-              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1 }}>
+                <span
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 999,
+                    background: 'linear-gradient(135deg, #FF3CFE 0%, #1C64F5 100%)',
+                    flexShrink: 0,
+                  }}
+                />
+                <input
+                  value={selectedLead.name}
+                  onChange={(e) => updateLead(selectedLead.id, { name: e.target.value })}
+                  placeholder="Company or lead name"
+                  style={{
+                    flex: 1,
+                    border: 'none',
+                    outline: 'none',
+                    backgroundColor: 'transparent',
+                    color: 'var(--type)',
+                    ...typography.h3,
+                  }}
+                />
+              </div>
               <IconButton icon="X" label="Close lead modal" onClick={() => setSelectedLeadId(null)} />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.45fr 1fr', gap: 20, alignItems: 'start' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.55fr 250px', gap: 22, alignItems: 'start' }}>
               {/* Left Pane */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                  paddingRight: 20,
+                  borderRight: '1px solid var(--hairline)',
+                }}
+              >
+                {/* INITIAL ENQUIRY */}
                 <div>
-                  <div style={{ ...typography.labelSmall, marginBottom: 6 }}>Initial Enquiry</div>
-                  <div style={{ display: 'flex', gap: 4, marginBottom: 6, flexWrap: 'wrap' }}>
-                    {['Bold', 'Italic', 'Link', 'List', 'Numbered', 'Code'].map((fmt) => (
-                      <span
-                        key={fmt}
-                        style={{
-                          padding: '3px 7px',
-                          borderRadius: 5,
-                          backgroundColor: 'var(--surface-tint)',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: 'var(--type-60)',
-                        }}
-                      >
-                        {fmt}
-                      </span>
-                    ))}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--type-60)', marginBottom: 8 }}>
+                    <Icon name="MessageSquare" size={13} color="var(--type-60)" />
+                    <span>INITIAL ENQUIRY</span>
                   </div>
-                  <Textarea
-                    value={selectedLead.notes ?? ''}
-                    onChange={(e) => updateLead(selectedLead.id, { notes: e.target.value })}
-                    placeholder="Add notes..."
-                  />
+                  <div style={{ borderRadius: radius.lg, backgroundColor: 'var(--surface-tint)', overflow: 'hidden' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderBottom: '1px solid var(--hairline)', fontSize: 12, color: 'var(--type-60)' }}>
+                      <strong style={{ fontFamily: 'serif' }}>B</strong>
+                      <em style={{ fontFamily: 'serif' }}>I</em>
+                      <span>🔗</span>
+                      <span>•≡</span>
+                      <span>1.≡</span>
+                      <span style={{ fontFamily: 'var(--font-mono)' }}>&lt;&gt;</span>
+                      <span style={{ marginLeft: 6 }}>↶</span>
+                      <span>↷</span>
+                    </div>
+                    <textarea
+                      value={selectedLead.notes ?? ''}
+                      onChange={(e) => updateLead(selectedLead.id, { notes: e.target.value })}
+                      placeholder="Add notes..."
+                      style={{
+                        width: '100%',
+                        minHeight: 84,
+                        padding: 12,
+                        border: 'none',
+                        outline: 'none',
+                        backgroundColor: 'transparent',
+                        color: 'var(--type)',
+                        fontSize: 13.5,
+                        resize: 'vertical',
+                      }}
+                    />
+                  </div>
                 </div>
 
-                {/* Details Accordion */}
+                {/* DETAILS Accordion */}
                 <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 10 }}>
                   <button
                     type="button"
                     onClick={() => setDetailsOpen((o) => !o)}
-                    style={accordionBtnStyle}
+                    style={{ ...accordionBtnStyle, justifyContent: 'space-between', width: '100%' }}
                   >
-                    <Icon name={detailsOpen ? 'ChevronDown' : 'ChevronRight'} size={15} />
-                    <span>Details</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, letterSpacing: '0.05em', color: 'var(--type-60)' }}>
+                      <Icon name="User" size={13} color="var(--type-60)" />
+                      DETAILS
+                    </span>
+                    <Icon name={detailsOpen ? 'ChevronDown' : 'ChevronRight'} size={15} color="var(--type-60)" />
                   </button>
                   {detailsOpen && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10 }}>
                       <Input
-                        label="Name"
+                        label="NAME"
                         value={selectedLead.company}
                         onChange={(e) => updateLead(selectedLead.id, { company: e.target.value })}
                         placeholder="Jo Bloggs"
                       />
                       <Input
-                        label="Role"
+                        label="ROLE"
                         value={selectedLead.role ?? ''}
                         onChange={(e) => updateLead(selectedLead.id, { role: e.target.value })}
                         placeholder="Marketing lead"
                       />
                       <Input
-                        label="Email"
+                        label="EMAIL"
                         value={selectedLead.email}
                         onChange={(e) => updateLead(selectedLead.id, { email: e.target.value })}
                         placeholder="jo@acme.com"
                       />
                       <Input
-                        label="Phone"
+                        label="PHONE"
                         value={selectedLead.phone ?? ''}
                         onChange={(e) => updateLead(selectedLead.id, { phone: e.target.value })}
                         placeholder="+61 400 000 000"
                       />
                       <Input
-                        label="Website"
+                        label="WEBSITE"
                         value={selectedLead.website ?? ''}
                         onChange={(e) => updateLead(selectedLead.id, { website: e.target.value })}
                         placeholder="acme.com"
+                        containerStyle={{ gridColumn: '1 / -1' }}
                       />
                     </div>
                   )}
                 </div>
 
-                {/* Files Accordion */}
+                {/* FILES Accordion */}
                 <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 10 }}>
-                  <button type="button" onClick={() => setFilesOpen((o) => !o)} style={accordionBtnStyle}>
-                    <Icon name={filesOpen ? 'ChevronDown' : 'ChevronRight'} size={15} />
-                    <span>Files</span>
+                  <button
+                    type="button"
+                    onClick={() => setFilesOpen((o) => !o)}
+                    style={{ ...accordionBtnStyle, justifyContent: 'space-between', width: '100%' }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, letterSpacing: '0.05em', color: 'var(--type-60)' }}>
+                      <Icon name="FileText" size={13} color="var(--type-60)" />
+                      FILES
+                    </span>
+                    <Icon name={filesOpen ? 'ChevronDown' : 'ChevronRight'} size={15} color="var(--type-60)" />
                   </button>
                   {filesOpen && (
-                    <div style={{ marginTop: 8 }}>
-                      <Button size="sm" variant="secondary" leadingIcon="Upload" onClick={() => addToast('File upload ready')}>
-                        Upload files
-                      </Button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => addToast('File upload ready')}
+                      style={{
+                        marginTop: 10,
+                        width: '100%',
+                        height: 48,
+                        borderRadius: radius.lg,
+                        border: '1.5px dashed var(--gray6)',
+                        backgroundColor: 'transparent',
+                        color: 'var(--type-60)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Icon name="Upload" size={15} />
+                      Upload files
+                    </button>
                   )}
                 </div>
 
-                {/* Activity Accordion */}
+                {/* ACTIVITY Accordion */}
                 <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 10 }}>
-                  <button type="button" onClick={() => setActivityOpen((o) => !o)} style={accordionBtnStyle}>
-                    <Icon name={activityOpen ? 'ChevronDown' : 'ChevronRight'} size={15} />
-                    <span>Activity</span>
+                  <button
+                    type="button"
+                    onClick={() => setActivityOpen((o) => !o)}
+                    style={{ ...accordionBtnStyle, justifyContent: 'space-between', width: '100%' }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, letterSpacing: '0.05em', color: 'var(--type-60)' }}>
+                      <Icon name="Clock" size={13} color="var(--type-60)" />
+                      ACTIVITY
+                    </span>
+                    <Icon name={activityOpen ? 'ChevronDown' : 'ChevronRight'} size={15} color="var(--type-60)" />
                   </button>
                   {activityOpen && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
@@ -911,43 +958,57 @@ export const LeadsPage: React.FC = () => {
                 </div>
 
                 {/* Suggested next steps */}
-                <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 10 }}>
-                  <div style={{ ...typography.labelSmall, marginBottom: 8 }}>Suggested next steps</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      leadingIcon="Send"
-                      onClick={() => addToast(`Drafted intro email to ${selectedLead.company || selectedLead.name}`)}
-                      style={{ justifyContent: 'flex-start' }}
-                    >
-                      Email {selectedLead.company || selectedLead.name} to set up a meeting to chat more
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      leadingIcon="BookOpen"
-                      onClick={() => {
-                        const rep = addResearchReport(selectedLead.name, selectedLead.website || 'example.com');
-                        updateLead(selectedLead.id, { researchId: rep.id });
-                      }}
-                      style={{ justifyContent: 'flex-start' }}
-                    >
-                      Research {selectedLead.name} before we reach out
-                    </Button>
-                  </div>
+                <div style={{ paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--type-60)' }}>Suggested next steps</div>
+                  <button
+                    type="button"
+                    onClick={() => addToast(`Drafted check-in to ${selectedLead.name}`)}
+                    style={suggestedStepBtnStyle}
+                  >
+                    Draft a short check-in to {selectedLead.name} about the proposal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sendAgentPrompt(`List questions ${selectedLead.name} might ask about the proposal`);
+                      setSelectedLeadId(null);
+                      navigate('/agent');
+                    }}
+                    style={suggestedStepBtnStyle}
+                  >
+                    List questions they might ask about the proposal
+                  </button>
                 </div>
 
                 {/* Co-Worker Bar */}
-                <div style={{ display: 'flex', gap: 8, paddingTop: 8 }}>
-                  <Input
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '6px 8px 6px 12px',
+                    borderRadius: radius.lg,
+                    backgroundColor: 'var(--surface-tint)',
+                  }}
+                >
+                  <Icon name="Bot" size={16} color="var(--type-60)" />
+                  <input
                     value={coworkerInput}
                     onChange={(e) => setCoworkerInput(e.target.value)}
                     placeholder="Or chat with the Co-Worker about this lead"
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      outline: 'none',
+                      backgroundColor: 'transparent',
+                      color: 'var(--type)',
+                      fontSize: 13,
+                      fontWeight: 500,
+                    }}
                   />
-                  <Button
-                    size="md"
-                    leadingIcon="Bot"
+                  <button
+                    type="button"
+                    aria-label="Ask the Co-Worker"
                     onClick={() => {
                       sendAgentPrompt(
                         coworkerInput.trim() || `Summarize next steps for lead ${selectedLead.name}`
@@ -956,69 +1017,92 @@ export const LeadsPage: React.FC = () => {
                       setSelectedLeadId(null);
                       navigate('/agent');
                     }}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 999,
+                      border: 'none',
+                      backgroundColor: 'rgba(28, 100, 245, 0.22)',
+                      color: 'var(--blue-ribbon)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      fontWeight: 700,
+                    }}
                   >
-                    Ask the Co-Worker
-                  </Button>
+                    ↑
+                  </button>
                 </div>
               </div>
 
               {/* Right Pane (Metadata & Actions) */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div>
-                  <div style={{ ...typography.labelSmall, marginBottom: 6 }}>Status</div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {leadColumns.map((col) => (
-                      <button
-                        key={col.id}
-                        type="button"
-                        onClick={() => moveLeadStage(selectedLead.id, col.title)}
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: radius.pill,
-                          border:
-                            selectedLead.stage === col.title
-                              ? `1.5px solid ${col.color}`
-                              : '1px solid var(--hairline)',
-                          backgroundColor:
-                            selectedLead.stage === col.title ? 'var(--surface-white)' : 'var(--surface-tint)',
-                          color: 'var(--type)',
-                          fontSize: 12,
-                          fontWeight: selectedLead.stage === col.title ? 600 : 500,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {col.title}
-                      </button>
-                    ))}
+                  <div style={rightLabelStyle}>STATUS</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    {leadColumns.map((col) => {
+                      const active = selectedLead.stage === col.title;
+                      return (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() => moveLeadStage(selectedLead.id, col.title)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '6px 10px',
+                            borderRadius: radius.xs,
+                            border: 'none',
+                            backgroundColor: active ? `${col.color}1F` : 'transparent',
+                            color: active ? col.color : 'var(--type)',
+                            fontSize: 12.5,
+                            fontWeight: active ? 600 : 500,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: col.color }} />
+                            {col.title}
+                          </span>
+                          {active && <span style={{ fontSize: 11, opacity: 0.8 }}>just now</span>}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <Input
-                  label="Estimated value"
+                  label="ESTIMATED VALUE"
                   type="number"
                   value={selectedLead.value || ''}
                   onChange={(e) => updateLead(selectedLead.id, { value: Number(e.target.value) || 0 })}
                   placeholder="Not set"
                 />
                 <Input
-                  label="Source"
+                  label="SOURCE"
                   value={selectedLead.source}
                   onChange={(e) => updateLead(selectedLead.id, { source: e.target.value })}
                   placeholder="Not set"
                 />
 
-                {/* Sizing stepper */}
+                {/* Sizing */}
                 <div>
-                  <div style={{ ...typography.labelSmall, marginBottom: 6 }}>Sizing</div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
+                  <div style={rightLabelStyle}>SIZING</div>
+                  <button
+                    type="button"
                     onClick={() => setSizingOpen((o) => !o)}
+                    style={rightSelectBtnStyle}
                   >
-                    {selectedLead.sizing
-                      ? `${selectedLead.sizing.hours}h · ${selectedLead.sizing.days}d · ${selectedLead.sizing.months}m`
-                      : 'Not set'}
-                  </Button>
+                    <span>
+                      {selectedLead.sizing
+                        ? `${selectedLead.sizing.hours}h · ${selectedLead.sizing.days}d · ${selectedLead.sizing.months}m`
+                        : 'Not set'}
+                    </span>
+                    <Icon name="Plus" size={14} />
+                  </button>
                   {sizingOpen && (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 8 }}>
                       {(['hours', 'days', 'months'] as const).map((unit) => (
@@ -1044,64 +1128,75 @@ export const LeadsPage: React.FC = () => {
                   )}
                 </div>
 
-                <Select
-                  label="Proposal"
-                  value={selectedLead.proposalId ?? ''}
-                  onChange={(v) => updateLead(selectedLead.id, { proposalId: v || undefined })}
-                  options={[
-                    { value: '', label: 'Not set' },
-                    ...proposals.map((p) => ({ value: p.id, label: `${p.title} (${p.status})` })),
-                  ]}
-                />
+                <div>
+                  <div style={rightLabelStyle}>PROPOSAL</div>
+                  <Select
+                    value={selectedLead.proposalId ?? ''}
+                    onChange={(v) => updateLead(selectedLead.id, { proposalId: v || undefined })}
+                    options={[
+                      { value: '', label: 'Not set' },
+                      ...proposals.map((p) => ({ value: p.id, label: `${p.title} (${p.status})` })),
+                    ]}
+                  />
+                </div>
 
-                <Select
-                  label="Research"
-                  value={selectedLead.researchId ?? ''}
-                  onChange={(v) => updateLead(selectedLead.id, { researchId: v || undefined })}
-                  options={[
-                    { value: '', label: 'Not set' },
-                    ...researchReports.map((r) => ({ value: r.id, label: r.businessName })),
-                  ]}
-                />
+                <div>
+                  <div style={rightLabelStyle}>RESEARCH</div>
+                  <Select
+                    value={selectedLead.researchId ?? ''}
+                    onChange={(v) => updateLead(selectedLead.id, { researchId: v || undefined })}
+                    options={[
+                      { value: '', label: 'Not set' },
+                      ...researchReports.map((r) => ({ value: r.id, label: r.businessName })),
+                    ]}
+                  />
+                </div>
 
-                <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ ...typography.labelSmall }}>Actions</div>
-                  <Button size="sm" variant="secondary" onClick={() => moveLeadStage(selectedLead.id, 'Won')}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
+                  <div style={rightLabelStyle}>ACTIONS</div>
+                  <button type="button" style={actionRowBtnStyle} onClick={() => moveLeadStage(selectedLead.id, 'Won')}>
+                    <Icon name="CheckCircle2" size={14} />
                     Mark as won
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => moveLeadStage(selectedLead.id, 'Lost')}>
+                  </button>
+                  <button type="button" style={actionRowBtnStyle} onClick={() => moveLeadStage(selectedLead.id, 'Lost')}>
+                    <Icon name="X" size={14} />
                     Mark as lost
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => { setSelectedLeadId(null); navigate('/proposals'); }}>
+                  </button>
+                  <button type="button" style={actionRowBtnStyle} onClick={() => { setSelectedLeadId(null); navigate('/proposals'); }}>
+                    <Icon name="FileSignature" size={14} />
                     Create proposal
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
+                  </button>
+                  <button
+                    type="button"
+                    style={actionRowBtnStyle}
                     onClick={() => {
-                      const res = convertLead(selectedLead.id);
-                      if (res) {
-                        setSelectedLeadId(null);
-                        navigate(`/projects/${res.projectId}`);
-                      }
+                      const rep = addResearchReport(selectedLead.name, selectedLead.website || 'example.com');
+                      updateLead(selectedLead.id, { researchId: rep.id });
                     }}
                   >
-                    Convert to Client &amp; Project
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => { setSelectedLeadId(null); navigate('/planner'); }}>
+                    <Icon name="BookOpen" size={14} />
+                    Run research
+                  </button>
+                  <button type="button" style={actionRowBtnStyle} onClick={() => { setSelectedLeadId(null); navigate('/planner'); }}>
+                    <Icon name="Calendar" size={14} />
                     Add to planner
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
+                  </button>
+                  <button
+                    type="button"
+                    style={{
+                      ...actionRowBtnStyle,
+                      backgroundColor: 'transparent',
+                      border: '1px solid var(--brand-orange)',
+                      color: 'var(--brand-orange)',
+                    }}
                     onClick={() => {
                       archiveLead(selectedLead.id, true);
                       setSelectedLeadId(null);
                     }}
-                    style={{ color: 'var(--red)', borderColor: 'var(--red)' }}
                   >
+                    <Icon name="Archive" size={14} color="var(--brand-orange)" />
                     Archive
-                  </Button>
+                  </button>
                 </div>
               </div>
             </div>
@@ -1139,4 +1234,58 @@ const accordionBtnStyle: React.CSSProperties = {
   fontSize: 13,
   fontWeight: 600,
   cursor: 'pointer',
+};
+
+const suggestedStepBtnStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '10px 14px',
+  borderRadius: 10,
+  border: 'none',
+  backgroundColor: 'var(--surface-tint)',
+  color: 'var(--type)',
+  fontSize: 12.5,
+  fontWeight: 600,
+  textAlign: 'left',
+  cursor: 'pointer',
+};
+
+const rightLabelStyle: React.CSSProperties = {
+  fontSize: 10.5,
+  fontWeight: 600,
+  letterSpacing: '0.05em',
+  color: 'var(--type-60)',
+  marginBottom: 6,
+};
+
+const rightSelectBtnStyle: React.CSSProperties = {
+  width: '100%',
+  height: 36,
+  padding: '0 12px',
+  borderRadius: 8,
+  border: 'none',
+  backgroundColor: 'var(--surface-tint)',
+  color: 'var(--type)',
+  fontSize: 13,
+  fontWeight: 500,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  cursor: 'pointer',
+};
+
+const actionRowBtnStyle: React.CSSProperties = {
+  width: '100%',
+  height: 34,
+  padding: '0 12px',
+  borderRadius: 8,
+  border: 'none',
+  backgroundColor: 'var(--surface-tint)',
+  color: 'var(--type)',
+  fontSize: 12.5,
+  fontWeight: 600,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  cursor: 'pointer',
+  textAlign: 'left',
 };
