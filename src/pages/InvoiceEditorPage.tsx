@@ -351,11 +351,12 @@ export const InvoiceEditorPage: React.FC = () => {
   return (
     <div
       style={{
-        minHeight: '100vh',
-        height: '100vh',
+        minHeight: 'calc(100vh - 80px)',
+        height: 'calc(100vh - 80px)',
         display: 'flex',
         flexDirection: 'column',
         backgroundColor: 'var(--background)',
+        borderRadius: 14,
         backgroundImage:
           'radial-gradient(ellipse 46% 32% at 92% 0%, rgba(209, 255, 110, 0.28) 0%, rgba(28, 100, 245, 0.06) 45%, transparent 100%)',
         overflow: 'hidden',

@@ -121,8 +121,6 @@ const AppRoutes: React.FC = () => {
     <>
       <Routes>
         <Route path="/login" element={wrap('Login', <LoginPage />)} />
-        <Route path="/invoices/new" element={wrap('New Invoice', <InvoiceEditorPage />)} />
-        <Route path="/invoices/:id" element={wrap('Invoice Editor', <InvoiceEditorPage />)} />
         <Route
           path="*"
           element={
@@ -144,6 +142,8 @@ const AppRoutes: React.FC = () => {
                 <Route path="/proposals" element={wrap('Proposals', <ProposalsPage />)} />
                 <Route path="/proposals/archived" element={wrap('Archived Proposals', <ProposalsPage />)} />
                 <Route path="/invoices" element={wrap('Invoices', <InvoicesPage />)} />
+                <Route path="/invoices/new" element={wrap('New Invoice', <InvoiceEditorPage />)} />
+                <Route path="/invoices/:id" element={wrap('Invoice Editor', <InvoiceEditorPage />)} />
                 <Route path="/invoices/archived" element={wrap('Archived Invoices', <InvoicesPage />)} />
                 <Route path="/invoices/recurring" element={wrap('Recurring Invoices', <InvoicesPage />)} />
                 <Route path="/portal-home" element={wrap('Client Portals', <PortalHomePage />)} />
