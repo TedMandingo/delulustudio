@@ -71,6 +71,8 @@ export const ClientsPage: React.FC = () => {
   const [hideProjects, setHideProjects] = useState(false);
   const [addNewMenuOpen, setAddNewMenuOpen] = useState(false);
   const [newSocialUrl, setNewSocialUrl] = useState('');
+  const [showContactFields, setShowContactFields] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
 
   const activeClients = useMemo(() => {
     const base = clients.filter((c) => !c.archived);
@@ -209,101 +211,300 @@ export const ClientsPage: React.FC = () => {
     const clientComms = clientUpdates.filter((u) => u.clientId === selectedClient.id);
     const personality = selectedClient.brandPersonality ?? [50, 50, 50, 50, 50];
 
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {/* Header */}
-        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Button variant="ghost" size="sm" leadingIcon="ArrowLeft" onClick={() => navigate('/clients')}>
-              Clients
-            </Button>
-            <Avatar name={selectedClient.name} color={selectedClient.avatarColor} size={32} />
-            <div>
-              <h1 style={{ ...typography.h2, margin: 0 }}>{selectedClient.name}</h1>
-              <span style={{ ...typography.caption }}>{selectedClient.website}</span>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            leadingIcon="Archive"
-            onClick={() => setArchiveConfirm(selectedClient)}
-          >
-            Archive Client
-          </Button>
-        </header>
+    const initials = selectedClient.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? '')
+      .join('') || 'CL';
 
-        {/* 8 Tabs */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {DETAIL_TABS.map((tab) => (
+    const tabIcons: Record<DetailTab, Parameters<typeof Icon>[0]['name']> = {
+      Overview: 'LayoutGrid',
+      Brand: 'Sparkles',
+      Research: 'FileText',
+      Projects: 'FolderOpen',
+      Meetings: 'MessageSquare',
+      Comms: 'Send',
+      Portal: 'Globe',
+      Activity: 'Clock',
+    };
+
+    const hasContact = Boolean(selectedClient.contactName?.trim() || selectedClient.contactEmail?.trim() || showContactFields);
+
+    return (
+      <div
+        onClick={() => setHeaderMenuOpen(false)}
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      >
+        {/* Top Bar */}
+        <header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 14px',
+            borderRadius: 12,
+            backgroundColor: 'rgba(255, 255, 255, 0.72)',
+            border: '1px solid #ECECEF',
+            position: 'relative',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button
-              key={tab}
               type="button"
-              onClick={() => setDetailTab(tab)}
+              title="Back to Clients"
+              onClick={() => navigate('/clients')}
               style={{
-                height: 34,
-                padding: '0 14px',
+                width: 26,
+                height: 26,
                 borderRadius: radius.pill,
                 border: 'none',
-                backgroundColor: detailTab === tab ? 'var(--primary-btn-bg)' : 'var(--surface-white)',
-                color: detailTab === tab ? 'var(--primary-btn-fg)' : 'var(--type)',
-                fontSize: 13,
-                fontWeight: 600,
+                backgroundColor: '#111827',
+                color: '#FFFFFF',
+                fontSize: 10,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 cursor: 'pointer',
               }}
             >
-              {tab}
+              {initials}
             </button>
-          ))}
+            <h1 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: '#111827', letterSpacing: '0.01em' }}>
+              {selectedClient.name}
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Client actions"
+            onClick={(e) => {
+              e.stopPropagation();
+              setHeaderMenuOpen((v) => !v);
+            }}
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 7,
+              border: 'none',
+              background: 'transparent',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <circle cx="8" cy="3.5" r="1.2" fill="#4B5563" />
+              <circle cx="8" cy="8" r="1.2" fill="#4B5563" />
+              <circle cx="8" cy="12.5" r="1.2" fill="#4B5563" />
+            </svg>
+          </button>
+
+          {headerMenuOpen && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                position: 'absolute',
+                top: 44,
+                right: 10,
+                zIndex: 40,
+                minWidth: 156,
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E5E7EB',
+                borderRadius: 10,
+                boxShadow: shadow.elevated,
+                padding: 4,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setHeaderMenuOpen(false);
+                  navigate('/clients');
+                }}
+                style={menuItemStyle}
+              >
+                Back to Clients
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHeaderMenuOpen(false);
+                  setArchiveConfirm(selectedClient);
+                }}
+                style={{ ...menuItemStyle, color: '#DC2626' }}
+              >
+                Archive Client
+              </button>
+            </div>
+          )}
+        </header>
+
+        {/* Underline 8 Tabs */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 18,
+            borderBottom: '1px solid #E5E7EB',
+            paddingLeft: 4,
+            overflowX: 'auto',
+          }}
+        >
+          {DETAIL_TABS.map((tab) => {
+            const active = detailTab === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setDetailTab(tab)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '8px 2px 10px',
+                  border: 'none',
+                  borderBottom: active ? '2px solid #2563EB' : '2px solid transparent',
+                  background: 'transparent',
+                  color: active ? '#2563EB' : '#4B5563',
+                  fontSize: 12.5,
+                  fontWeight: active ? 600 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Icon name={tabIcons[tab]} size={13} color={active ? '#2563EB' : '#6B7280'} />
+                {tab}
+              </button>
+            );
+          })}
         </div>
 
         {/* Tab 1: Overview */}
         {detailTab === 'Overview' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 290px) 1fr', gap: 20, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: 20, alignItems: 'start' }}>
             {/* Left column */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Card
-                hoverable
-                padding={0}
+              {/* Blueprint Grid Client Card */}
+              <div
                 onClick={() => setEditCardClientId(selectedClient.id)}
-                style={{ cursor: 'pointer', overflow: 'hidden' }}
+                style={{
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  cursor: 'pointer',
+                  border: '1px solid #1F2937',
+                  backgroundColor: '#0B0B0D',
+                  boxShadow: shadow.subtle,
+                }}
               >
                 <div
                   style={{
-                    height: 86,
-                    backgroundColor: selectedClient.avatarColor,
-                    opacity: 0.85,
+                    position: 'relative',
+                    height: 126,
+                    backgroundColor: '#1660D4',
+                    backgroundImage:
+                      'linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px)',
+                    backgroundSize: '18px 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
-                />
-                <div style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Avatar name={selectedClient.name} color={selectedClient.avatarColor} size={28} />
-                  <div>
-                    <div style={{ ...typography.bodyMedium, fontWeight: 600 }}>{selectedClient.name}</div>
-                    <div style={{ ...typography.captionSmall }}>Click to edit card</div>
-                  </div>
-                </div>
-              </Card>
-
-              <div style={{ position: 'relative' }}>
-                <Button
-                  fullWidth
-                  size="sm"
-                  leadingIcon="Plus"
-                  onClick={() => setAddNewMenuOpen((o) => !o)}
                 >
-                  Add new
-                </Button>
-                {addNewMenuOpen && (
-                  <Card
-                    padding={6}
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="1.6">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="m21 15-5-5L5 21" />
+                  </svg>
+                  <span
                     style={{
                       position: 'absolute',
-                      top: 38,
+                      top: 8,
+                      right: 8,
+                      width: 24,
+                      height: 24,
+                      borderRadius: radius.pill,
+                      backgroundColor: 'rgba(15, 23, 42, 0.35)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                  </span>
+                </div>
+
+                <div style={{ position: 'relative', padding: '26px 12px 14px', backgroundColor: '#0B0B0D' }}>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: -20,
+                      left: 12,
+                      width: 42,
+                      height: 42,
+                      borderRadius: radius.pill,
+                      backgroundColor: '#F3F4F6',
+                      color: '#111827',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: '2px solid #0B0B0D',
+                    }}
+                  >
+                    {initials}
+                  </div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#FFFFFF', lineHeight: '18px' }}>
+                    {selectedClient.name}
+                  </div>
+                </div>
+              </div>
+
+              {/* + Add new solid black button */}
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  onClick={() => setAddNewMenuOpen((o) => !o)}
+                  style={{
+                    width: '100%',
+                    height: 36,
+                    borderRadius: 10,
+                    border: 'none',
+                    backgroundColor: '#111827',
+                    color: '#FFFFFF',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Icon name="Plus" size={13} color="#FFFFFF" />
+                  Add new
+                </button>
+                {addNewMenuOpen && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 40,
                       left: 0,
                       right: 0,
                       zIndex: 40,
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 10,
                       boxShadow: shadow.elevated,
-                      border: '1px solid var(--hairline)',
+                      border: '1px solid #E5E7EB',
+                      padding: 6,
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 2,
@@ -328,140 +529,358 @@ export const ClientsPage: React.FC = () => {
                         {act.label}
                       </button>
                     ))}
-                  </Card>
+                  </div>
                 )}
               </div>
 
-              <Card padding={14}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <span style={{ ...typography.labelSmall }}>Projects ({clientProjects.length})</span>
-                  <button
-                    type="button"
-                    onClick={() => setHideProjects((v) => !v)}
-                    style={{ border: 'none', background: 'none', fontSize: 11, fontWeight: 600, color: 'var(--blue-ribbon)', cursor: 'pointer' }}
-                  >
-                    {hideProjects ? 'Show Projects' : 'Hide Projects'}
-                  </button>
-                </div>
+              {/* PROJECTS collapsible section */}
+              <div style={{ paddingTop: 4 }}>
+                <button
+                  type="button"
+                  onClick={() => setHideProjects((v) => !v)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    border: 'none',
+                    background: 'none',
+                    padding: '4px 2px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: '0.05em', color: '#6B7280' }}>
+                    PROJECTS
+                  </span>
+                  <Icon name={hideProjects ? 'ChevronRight' : 'ChevronDown'} size={12} color="#9CA3AF" />
+                </button>
                 {!hideProjects && (
-                  clientProjects.length === 0 ? (
-                    <span style={{ ...typography.captionSmall }}>No projects yet</span>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {clientProjects.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => navigate(`/projects/${p.id}`)}
-                          style={{
-                            padding: '8px 10px',
-                            borderRadius: radius.xs,
-                            border: 'none',
-                            backgroundColor: 'var(--surface-tint)',
-                            color: 'var(--type)',
-                            textAlign: 'left',
-                            fontSize: 12.5,
-                            fontWeight: 500,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {p.name}
-                        </button>
-                      ))}
-                    </div>
-                  )
+                  <div style={{ marginTop: 6 }}>
+                    {clientProjects.length === 0 ? (
+                      <span style={{ fontSize: 12, color: '#9CA3AF', paddingLeft: 2 }}>No projects yet</span>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {clientProjects.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => navigate(`/projects/${p.id}`)}
+                            style={{
+                              padding: '7px 10px',
+                              borderRadius: 8,
+                              border: '1px solid #ECECEF',
+                              backgroundColor: '#FFFFFF',
+                              color: '#111827',
+                              textAlign: 'left',
+                              fontSize: 12.5,
+                              fontWeight: 500,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {p.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
-              </Card>
+              </div>
             </div>
 
-            {/* Right column (auto-saved) */}
+            {/* Right column (3 solid white cards) */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <Card style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ ...typography.labelSmall }}>Client Information</div>
-                <Input
-                  label="Client Name *"
-                  value={selectedClient.name}
-                  onChange={(e) => updateClient(selectedClient.id, { name: e.target.value })}
-                />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              {/* Card 1: Client Information */}
+              <div
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 12,
+                  border: '1px solid #ECECEF',
+                  padding: 20,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                }}
+              >
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#111827' }}>Client Information</div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   <Input
-                    label="Website (optional)"
-                    value={selectedClient.website}
-                    onChange={(e) => updateClient(selectedClient.id, { website: e.target.value })}
-                    placeholder="example.com"
+                    label="Client Name *"
+                    value={selectedClient.name}
+                    onChange={(e) => updateClient(selectedClient.id, { name: e.target.value })}
                   />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: '#111827' }}>
+                      Website <span style={{ fontWeight: 400, color: '#6B7280' }}>(optional)</span>
+                    </label>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        height: 38,
+                        borderRadius: 8,
+                        border: '1px solid #E5E7EB',
+                        overflow: 'hidden',
+                        backgroundColor: '#FFFFFF',
+                      }}
+                    >
+                      <span
+                        style={{
+                          padding: '0 10px',
+                          height: '100%',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          backgroundColor: '#F9FAFB',
+                          borderRight: '1px solid #E5E7EB',
+                          fontSize: 12.5,
+                          color: '#6B7280',
+                        }}
+                      >
+                        https://
+                      </span>
+                      <input
+                        value={selectedClient.website.replace(/^https?:\/\//i, '')}
+                        onChange={(e) => updateClient(selectedClient.id, { website: e.target.value })}
+                        placeholder="example.com"
+                        style={{
+                          flex: 1,
+                          border: 'none',
+                          outline: 'none',
+                          padding: '0 10px',
+                          fontSize: 13,
+                          color: '#111827',
+                          backgroundColor: 'transparent',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   <Input
                     label="Industry (optional)"
                     value={selectedClient.industry}
                     onChange={(e) => updateClient(selectedClient.id, { industry: e.target.value })}
+                    placeholder="Industry..."
+                  />
+                  <Input
+                    label="Location (optional)"
+                    value={selectedClient.location ?? ''}
+                    onChange={(e) => updateClient(selectedClient.id, { location: e.target.value })}
+                    placeholder="Location..."
                   />
                 </div>
-                <Input
-                  label="Location (optional)"
-                  value={selectedClient.location ?? ''}
-                  onChange={(e) => updateClient(selectedClient.id, { location: e.target.value })}
-                  placeholder="City, Country"
-                />
+
                 <Textarea
                   label="Description (optional)"
                   value={selectedClient.description ?? selectedClient.preferences}
                   onChange={(e) => updateClient(selectedClient.id, { description: e.target.value, preferences: e.target.value })}
+                  placeholder="Enter client description..."
                 />
-              </Card>
+              </div>
 
-              <Card style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ ...typography.labelSmall }}>Contacts</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <Input
-                    label="Contact name"
-                    value={selectedClient.contactName}
-                    onChange={(e) => updateClient(selectedClient.id, { contactName: e.target.value })}
-                  />
-                  <Input
-                    label="Email"
-                    value={selectedClient.contactEmail}
-                    onChange={(e) => updateClient(selectedClient.id, { contactEmail: e.target.value })}
-                  />
+              {/* Card 2: Contacts */}
+              <div
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 12,
+                  border: '1px solid #ECECEF',
+                  padding: 20,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 600, color: '#111827' }}>Contacts</div>
+                    <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
+                      Add the people you work with at this client.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowContactFields((v) => !v)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      border: '1px solid #E5E7EB',
+                      backgroundColor: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#111827',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Icon name="Plus" size={12} color="#111827" />
+                    Add contact
+                  </button>
                 </div>
-              </Card>
 
-              <Card style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ ...typography.labelSmall }}>Socials</div>
-                {(selectedClient.socials ?? []).map((soc, idx) => (
-                  <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <Input value={soc} readOnly />
-                    <IconButton
-                      icon="X"
-                      label="Remove link"
-                      onClick={() =>
-                        updateClient(selectedClient.id, {
-                          socials: (selectedClient.socials ?? []).filter((_, i) => i !== idx),
-                        })
-                      }
+                {hasContact && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                    <Input
+                      label="Contact name"
+                      value={selectedClient.contactName}
+                      onChange={(e) => updateClient(selectedClient.id, { contactName: e.target.value })}
+                      placeholder="Full name"
+                    />
+                    <Input
+                      label="Email"
+                      value={selectedClient.contactEmail}
+                      onChange={(e) => updateClient(selectedClient.id, { contactEmail: e.target.value })}
+                      placeholder="email@company.com"
                     />
                   </div>
-                ))}
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <Input
-                    value={newSocialUrl}
-                    onChange={(e) => setNewSocialUrl(e.target.value)}
-                    placeholder="https://instagram.com/yourclient"
-                  />
-                  <Button
-                    size="md"
-                    variant="secondary"
+                )}
+              </div>
+
+              {/* Card 3: Socials */}
+              <div
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 12,
+                  border: '1px solid #ECECEF',
+                  padding: 20,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 600, color: '#111827' }}>Socials</div>
+                    <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
+                      Paste the full link to each profile.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
                     onClick={() => {
-                      if (!newSocialUrl.trim()) return;
+                      const val = newSocialUrl.trim() || 'https://instagram.com/yourclient';
                       updateClient(selectedClient.id, {
-                        socials: [...(selectedClient.socials ?? []), newSocialUrl.trim()],
+                        socials: [...(selectedClient.socials ?? []), val],
                       });
                       setNewSocialUrl('');
                     }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      border: '1px solid #E5E7EB',
+                      backgroundColor: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#111827',
+                      cursor: 'pointer',
+                    }}
                   >
+                    <Icon name="Plus" size={12} color="#111827" />
                     Add link
-                  </Button>
+                  </button>
                 </div>
-              </Card>
+
+                {(selectedClient.socials ?? []).map((soc, idx) => (
+                  <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: '#111827' }}>Link</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div
+                        style={{
+                          flex: 1,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          height: 38,
+                          padding: '0 12px',
+                          borderRadius: 8,
+                          border: '1px solid #E5E7EB',
+                          backgroundColor: '#FFFFFF',
+                        }}
+                      >
+                        <Icon name="ExternalLink" size={13} color="#9CA3AF" />
+                        <input
+                          value={soc}
+                          onChange={(e) => {
+                            const updated = (selectedClient.socials ?? []).map((item, i) =>
+                              i === idx ? e.target.value : item
+                            );
+                            updateClient(selectedClient.id, { socials: updated });
+                          }}
+                          style={{
+                            flex: 1,
+                            border: 'none',
+                            outline: 'none',
+                            fontSize: 13,
+                            color: '#111827',
+                            backgroundColor: 'transparent',
+                          }}
+                        />
+                      </div>
+                      <IconButton
+                        icon="X"
+                        label="Remove link"
+                        onClick={() =>
+                          updateClient(selectedClient.id, {
+                            socials: (selectedClient.socials ?? []).filter((_, i) => i !== idx),
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#111827' }}>Link</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div
+                      style={{
+                        flex: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        height: 38,
+                        padding: '0 12px',
+                        borderRadius: 8,
+                        border: '1px solid #E5E7EB',
+                        backgroundColor: '#FFFFFF',
+                      }}
+                    >
+                      <Icon name="ExternalLink" size={13} color="#9CA3AF" />
+                      <input
+                        value={newSocialUrl}
+                        onChange={(e) => setNewSocialUrl(e.target.value)}
+                        placeholder="https://instagram.com/yourclient"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && newSocialUrl.trim()) {
+                            updateClient(selectedClient.id, {
+                              socials: [...(selectedClient.socials ?? []), newSocialUrl.trim()],
+                            });
+                            setNewSocialUrl('');
+                          }
+                        }}
+                        style={{
+                          flex: 1,
+                          border: 'none',
+                          outline: 'none',
+                          fontSize: 13,
+                          color: '#111827',
+                          backgroundColor: 'transparent',
+                        }}
+                      />
+                    </div>
+                    <IconButton
+                      icon="X"
+                      label="Clear link"
+                      onClick={() => setNewSocialUrl('')}
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}
