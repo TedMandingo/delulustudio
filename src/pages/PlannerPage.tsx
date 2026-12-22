@@ -89,7 +89,20 @@ export const PlannerPage: React.FC = () => {
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [newCommentText, setNewCommentText] = useState('');
   const [newLabelText, setNewLabelText] = useState('');
+  const [newLinkText, setNewLinkText] = useState('');
   const [colabPrompt, setColabPrompt] = useState('');
+  const [editingEndDate, setEditingEndDate] = useState(false);
+  const [editingEstimate, setEditingEstimate] = useState(false);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+    links: true,
+    subtasks: true,
+    comments: true,
+    files: true,
+    time: false,
+    activity: false,
+  });
+  const toggleSection = (key: string) =>
+    setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   if (!enabled) {
     return (
@@ -501,8 +514,8 @@ export const PlannerPage: React.FC = () => {
                                       transform: 'translateX(-50%)',
                                       zIndex: 30,
                                       minWidth: 146,
-                                      backgroundColor: 'var(--bg-surface)',
-                                      border: '1px solid var(--hairline)',
+                                      backgroundColor: '#FFFFFF',
+                                      border: '1px solid #E5E7EB',
                                       borderRadius: radius.lg,
                                       boxShadow: shadow.modal,
                                       padding: 4,
@@ -708,9 +721,9 @@ export const PlannerPage: React.FC = () => {
             style={{
               width: '100%',
               maxWidth: 440,
-              backgroundColor: 'var(--bg-surface)',
+              backgroundColor: '#FFFFFF',
               borderRadius: radius.xl,
-              border: '1px solid var(--hairline)',
+              border: '1px solid #E5E7EB',
               boxShadow: shadow.modal,
               padding: 20,
               display: 'flex',
@@ -752,7 +765,7 @@ export const PlannerPage: React.FC = () => {
                     cursor: 'pointer',
                     fontSize: 13,
                     fontWeight: 600,
-                    backgroundColor: modalTab === tab ? 'var(--bg-surface)' : 'transparent',
+                    backgroundColor: modalTab === tab ? '#FFFFFF' : 'transparent',
                     color: modalTab === tab ? 'var(--type-95)' : 'var(--type-60)',
                     boxShadow: modalTab === tab ? shadow.subtle : 'none',
                   }}
@@ -862,7 +875,7 @@ export const PlannerPage: React.FC = () => {
         </div>
       )}
 
-      {/* Full Task Detail Modal */}
+      {/* Full Task Detail Modal (Solid White, No Transparency) */}
       {selectedTask && (
         <div
           onClick={() => setSelectedTaskId(null)}
@@ -881,11 +894,11 @@ export const PlannerPage: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '94vw',
-              maxWidth: 880,
-              maxHeight: '88vh',
-              backgroundColor: 'var(--bg-surface)',
-              borderRadius: radius.xl,
-              border: '1px solid var(--hairline)',
+              maxWidth: 900,
+              maxHeight: '90vh',
+              backgroundColor: '#FFFFFF',
+              borderRadius: 16,
+              border: '1px solid #ECECEF',
               boxShadow: shadow.modal,
               display: 'flex',
               flexDirection: 'column',
@@ -898,8 +911,8 @@ export const PlannerPage: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '14px 20px',
-                borderBottom: '1px solid var(--hairline)',
+                padding: '18px 24px 12px',
+                backgroundColor: '#FFFFFF',
                 gap: 12,
               }}
             >
@@ -907,36 +920,57 @@ export const PlannerPage: React.FC = () => {
                 value={selectedTask.title}
                 onChange={(e) => updateTask(selectedTask.id, { title: e.target.value })}
                 style={{
-                  ...typography.h2,
+                  fontSize: 18,
+                  fontWeight: 600,
+                  lineHeight: '24px',
                   border: 'none',
                   outline: 'none',
                   background: 'transparent',
-                  color: 'var(--type-95)',
+                  color: '#111827',
                   flex: 1,
                 }}
               />
-              <IconButton icon="X" label="Close task modal" onClick={() => setSelectedTaskId(null)} />
+              <button
+                type="button"
+                aria-label="Close task modal"
+                onClick={() => setSelectedTaskId(null)}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: radius.md,
+                  border: 'none',
+                  background: 'transparent',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: '#4B5563',
+                }}
+              >
+                <Icon name="X" size={18} color="#4B5563" />
+              </button>
             </div>
 
             {/* Two-column Body */}
-            <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFFFF' }}>
               {/* Left Pane */}
               <div
                 style={{
                   flex: 1,
-                  padding: 20,
+                  padding: '8px 24px 20px',
                   overflowY: 'auto',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 18,
-                  borderRight: '1px solid var(--hairline)',
+                  borderRight: '1px solid #ECECEF',
+                  backgroundColor: '#FFFFFF',
                 }}
               >
-                {/* Description with toolbar */}
+                {/* Description Box */}
                 <div
                   style={{
-                    border: '1px solid var(--hairline)',
-                    borderRadius: radius.lg,
+                    backgroundColor: '#F3F4F6',
+                    borderRadius: 12,
                     overflow: 'hidden',
                   }}
                 >
@@ -944,76 +978,135 @@ export const PlannerPage: React.FC = () => {
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 10,
-                      padding: '6px 10px',
-                      borderBottom: '1px solid var(--hairline)',
-                      backgroundColor: 'var(--surface-tint)',
-                      fontSize: 12,
-                      color: 'var(--type-60)',
+                      gap: 14,
+                      padding: '10px 14px',
+                      borderBottom: '1px solid #E5E7EB',
+                      fontSize: 13,
+                      color: '#374151',
                       fontWeight: 600,
                     }}
                   >
-                    <span>B</span>
-                    <span style={{ fontStyle: 'italic' }}>I</span>
-                    <span>Link</span>
-                    <span>List</span>
-                    <span>{'</>'}</span>
+                    <span style={{ cursor: 'pointer' }}>B</span>
+                    <span style={{ fontStyle: 'italic', cursor: 'pointer', fontFamily: 'serif' }}>I</span>
+                    <span style={{ cursor: 'pointer' }}>Link</span>
+                    <span style={{ cursor: 'pointer' }}>List</span>
+                    <span style={{ cursor: 'pointer' }}>{'<>'}</span>
+                    <span style={{ color: '#D1D5DB' }}>|</span>
+                    <span style={{ color: '#9CA3AF', cursor: 'pointer' }}>↶</span>
+                    <span style={{ color: '#9CA3AF', cursor: 'pointer' }}>↷</span>
                   </div>
                   <textarea
-                    rows={4}
+                    rows={7}
                     value={selectedTask.description ?? ''}
                     onChange={(e) => updateTask(selectedTask.id, { description: e.target.value })}
-                    placeholder="Add a description..."
+                    placeholder="Add description..."
                     style={{
                       width: '100%',
                       border: 'none',
                       outline: 'none',
-                      padding: 12,
+                      padding: '12px 14px',
                       resize: 'vertical',
                       fontFamily: 'inherit',
                       fontSize: 13,
-                      color: 'var(--type-95)',
+                      color: '#111827',
                       backgroundColor: 'transparent',
                     }}
                   />
                 </div>
 
-                {/* Links */}
+                {/* LINKS */}
                 <div>
-                  <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 6 }}>
-                    LINKS
-                  </div>
-                  <div style={{ ...typography.bodySmall, color: 'var(--type-50)' }}>No links attached yet.</div>
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('links')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '4px 0 8px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: '#4B5563' }}>
+                      <Icon name="ExternalLink" size={14} color="#6B7280" />
+                      LINKS
+                    </span>
+                    <Icon name={expandedSections.links ? 'ChevronDown' : 'ChevronRight'} size={14} color="#6B7280" />
+                  </button>
+                  {expandedSections.links && (
+                    <input
+                      value={newLinkText}
+                      onChange={(e) => setNewLinkText(e.target.value)}
+                      placeholder="Add link..."
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newLinkText.trim()) {
+                          addToast(`Link attached: ${newLinkText.trim()}`, 'success');
+                          setNewLinkText('');
+                        }
+                      }}
+                      style={{
+                        width: '100%',
+                        height: 36,
+                        borderRadius: 10,
+                        border: 'none',
+                        outline: 'none',
+                        backgroundColor: '#F3F4F6',
+                        padding: '0 12px',
+                        fontSize: 13,
+                        color: '#111827',
+                      }}
+                    />
+                  )}
                 </div>
 
-                {/* Subtasks */}
+                {/* SUBTASKS */}
                 <div>
-                  <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 6 }}>
-                    SUBTASKS ({selectedTask.subtasks?.length ?? 0})
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {(selectedTask.subtasks ?? []).map((st) => (
-                      <label
-                        key={st.id}
-                        style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={st.done}
-                          onChange={() => {
-                            const updated = (selectedTask.subtasks ?? []).map((item) =>
-                              item.id === st.id ? { ...item, done: !item.done } : item
-                            );
-                            updateTask(selectedTask.id, { subtasks: updated });
-                          }}
-                        />
-                        <span style={{ textDecoration: st.done ? 'line-through' : 'none', color: st.done ? 'var(--type-50)' : 'var(--type-95)' }}>
-                          {st.title}
-                        </span>
-                      </label>
-                    ))}
-                    <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-                      <Input
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('subtasks')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '4px 0 8px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: '#4B5563' }}>
+                      <Icon name="ListChecks" size={14} color="#6B7280" />
+                      SUBTASKS
+                    </span>
+                    <Icon name={expandedSections.subtasks ? 'ChevronDown' : 'ChevronRight'} size={14} color="#6B7280" />
+                  </button>
+                  {expandedSections.subtasks && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {(selectedTask.subtasks ?? []).map((st) => (
+                        <label
+                          key={st.id}
+                          style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={st.done}
+                            onChange={() => {
+                              const updated = (selectedTask.subtasks ?? []).map((item) =>
+                                item.id === st.id ? { ...item, done: !item.done } : item
+                              );
+                              updateTask(selectedTask.id, { subtasks: updated });
+                            }}
+                          />
+                          <span style={{ textDecoration: st.done ? 'line-through' : 'none', color: st.done ? '#9CA3AF' : '#111827' }}>
+                            {st.title}
+                          </span>
+                        </label>
+                      ))}
+                      <input
                         value={newSubtaskTitle}
                         onChange={(e) => setNewSubtaskTitle(e.target.value)}
                         placeholder="Add subtask..."
@@ -1028,70 +1121,175 @@ export const PlannerPage: React.FC = () => {
                             setNewSubtaskTitle('');
                           }
                         }}
+                        style={{
+                          width: '100%',
+                          height: 36,
+                          borderRadius: 10,
+                          border: 'none',
+                          outline: 'none',
+                          backgroundColor: '#F3F4F6',
+                          padding: '0 12px',
+                          fontSize: 13,
+                          color: '#111827',
+                        }}
                       />
                     </div>
-                  </div>
+                  )}
                 </div>
 
-                {/* Comments */}
+                {/* COMMENTS */}
                 <div>
-                  <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 6 }}>
-                    COMMENTS ({selectedTask.comments?.length ?? 0})
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {(selectedTask.comments ?? []).map((c) => (
-                      <div
-                        key={c.id}
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('comments')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '4px 0 8px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: '#4B5563' }}>
+                      <Icon name="MessageSquare" size={14} color="#6B7280" />
+                      COMMENTS
+                    </span>
+                    <Icon name={expandedSections.comments ? 'ChevronDown' : 'ChevronRight'} size={14} color="#6B7280" />
+                  </button>
+                  {expandedSections.comments && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {(selectedTask.comments ?? []).map((c) => (
+                        <div
+                          key={c.id}
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: 10,
+                            backgroundColor: '#F3F4F6',
+                            fontSize: 13,
+                            color: '#111827',
+                          }}
+                        >
+                          <strong>{c.author}:</strong> {c.text}
+                        </div>
+                      ))}
+                      <input
+                        value={newCommentText}
+                        onChange={(e) => setNewCommentText(e.target.value)}
+                        placeholder="Write a comment..."
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && newCommentText.trim()) {
+                            updateTask(selectedTask.id, {
+                              comments: [
+                                ...(selectedTask.comments ?? []),
+                                {
+                                  id: `cm-${Date.now()}`,
+                                  author: 'You',
+                                  text: newCommentText.trim(),
+                                  createdAt: 'Just now',
+                                },
+                              ],
+                            });
+                            setNewCommentText('');
+                          }
+                        }}
                         style={{
-                          padding: '8px 10px',
-                          borderRadius: radius.md,
-                          backgroundColor: 'var(--surface-tint)',
+                          width: '100%',
+                          height: 36,
+                          borderRadius: 10,
+                          border: 'none',
+                          outline: 'none',
+                          backgroundColor: '#F3F4F6',
+                          padding: '0 12px',
                           fontSize: 13,
+                          color: '#111827',
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* FILES */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('files')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '4px 0 8px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: '#4B5563' }}>
+                      <Icon name="FileText" size={14} color="#6B7280" />
+                      FILES
+                    </span>
+                    <Icon name={expandedSections.files ? 'ChevronDown' : 'ChevronRight'} size={14} color="#6B7280" />
+                  </button>
+                  {expandedSections.files && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <button
+                        type="button"
+                        onClick={() => addToast('File picker ready', 'neutral')}
+                        style={{
+                          width: '100%',
+                          padding: '16px 12px',
+                          borderRadius: 12,
+                          border: '1.5px dashed #D1D5DB',
+                          backgroundColor: '#FFFFFF',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          cursor: 'pointer',
+                          color: '#374151',
+                          fontSize: 12,
+                          fontWeight: 500,
                         }}
                       >
-                        <strong>{c.author}:</strong> {c.text}
+                        <Icon name="Upload" size={15} color="#6B7280" />
+                        <span>Upload new</span>
+                      </button>
+                      <div style={{ textAlign: 'center', fontSize: 11, color: '#6B7280' }}>
+                        Drag files anywhere onto this task to upload them.
                       </div>
-                    ))}
-                    <Input
-                      value={newCommentText}
-                      onChange={(e) => setNewCommentText(e.target.value)}
-                      placeholder="Write a comment..."
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && newCommentText.trim()) {
-                          updateTask(selectedTask.id, {
-                            comments: [
-                              ...(selectedTask.comments ?? []),
-                              {
-                                id: `cm-${Date.now()}`,
-                                author: 'You',
-                                text: newCommentText.trim(),
-                                createdAt: 'Just now',
-                              },
-                            ],
-                          });
-                          setNewCommentText('');
-                        }
-                      }}
-                    />
-                  </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Files / Time / Activity */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div>
-                    <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 4 }}>
-                      FILES
-                    </div>
-                    <Button size="sm" variant="secondary" leadingIcon="Upload" onClick={() => addToast('File picker ready', 'neutral')}>
-                      Upload files
-                    </Button>
-                  </div>
-                  <div>
-                    <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 4 }}>
+                {/* TIME */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('time')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '4px 0',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: '#4B5563' }}>
+                      <Icon name="Clock" size={14} color="#6B7280" />
                       TIME
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ ...typography.monoXs }}>{formatHours(selectedTask.trackedMinutes)}</span>
+                    </span>
+                    <Icon name={expandedSections.time ? 'ChevronDown' : 'ChevronRight'} size={14} color="#6B7280" />
+                  </button>
+                  {expandedSections.time && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 8 }}>
+                      <span style={{ ...typography.monoXs, color: '#374151' }}>{formatHours(selectedTask.trackedMinutes)}</span>
                       <Button
                         size="sm"
                         variant="secondary"
@@ -1104,16 +1302,36 @@ export const PlannerPage: React.FC = () => {
                         Log time
                       </Button>
                     </div>
-                  </div>
+                  )}
                 </div>
 
+                {/* ACTIVITY */}
                 <div>
-                  <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 4 }}>
-                    ACTIVITY
-                  </div>
-                  <div style={{ ...typography.caption, color: 'var(--type-50)' }}>
-                    Scheduled for {selectedTask.plannedDay ?? 'Unscheduled'} ({selectedTask.plannedSlot ?? 'All day'})
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('activity')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '4px 0',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: '#4B5563' }}>
+                      <Icon name="Sparkles" size={14} color="#6B7280" />
+                      ACTIVITY
+                    </span>
+                    <Icon name={expandedSections.activity ? 'ChevronDown' : 'ChevronRight'} size={14} color="#6B7280" />
+                  </button>
+                  {expandedSections.activity && (
+                    <div style={{ fontSize: 12, color: '#6B7280', paddingTop: 6 }}>
+                      Scheduled for {selectedTask.plannedDay ?? 'Unscheduled'} ({selectedTask.plannedSlot ?? 'All day'})
+                    </div>
+                  )}
                 </div>
 
                 {/* Colab with Co-Worker */}
@@ -1122,18 +1340,18 @@ export const PlannerPage: React.FC = () => {
                     marginTop: 'auto',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 8,
-                    padding: 8,
-                    borderRadius: radius.lg,
-                    border: '1px solid var(--hairline)',
-                    backgroundColor: 'var(--surface-tint)',
+                    gap: 10,
+                    padding: '6px 8px 6px 14px',
+                    borderRadius: 14,
+                    border: '1px solid #E5E7EB',
+                    backgroundColor: '#FFFFFF',
                   }}
                 >
-                  <Icon name="Bot" size={16} color="var(--blue-ribbon)" />
+                  <Icon name="Bot" size={16} color="#6B7280" />
                   <input
                     value={colabPrompt}
                     onChange={(e) => setColabPrompt(e.target.value)}
-                    placeholder="Colab with Co-Worker on this task..."
+                    placeholder="Colab with Co-Worker on this task"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && colabPrompt.trim()) {
                         sendAgentPrompt(`Task "${selectedTask.title}": ${colabPrompt.trim()}`);
@@ -1146,11 +1364,13 @@ export const PlannerPage: React.FC = () => {
                       outline: 'none',
                       background: 'transparent',
                       fontSize: 13,
-                      color: 'var(--type-95)',
+                      fontWeight: 500,
+                      color: '#111827',
                     }}
                   />
-                  <Button
-                    size="sm"
+                  <button
+                    type="button"
+                    aria-label="Send to Co-Worker"
                     onClick={() => {
                       sendAgentPrompt(
                         colabPrompt.trim()
@@ -1159,22 +1379,36 @@ export const PlannerPage: React.FC = () => {
                       );
                       setColabPrompt('');
                     }}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: radius.pill,
+                      border: 'none',
+                      backgroundColor: '#B8C9FF',
+                      color: '#FFFFFF',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      fontSize: 14,
+                      fontWeight: 700,
+                    }}
                   >
-                    Ask
-                  </Button>
+                    ↑
+                  </button>
                 </div>
               </div>
 
-              {/* Right Sidebar */}
+              {/* Right Sidebar (Solid White) */}
               <div
                 style={{
-                  width: 260,
-                  padding: 18,
+                  width: 280,
+                  padding: '8px 20px 20px',
                   overflowY: 'auto',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 14,
-                  backgroundColor: 'var(--surface-tint)',
+                  backgroundColor: '#FFFFFF',
                 }}
               >
                 {/* To Do | Done toggle */}
@@ -1182,10 +1416,10 @@ export const PlannerPage: React.FC = () => {
                   style={{
                     display: 'grid',
                     gridTemplateColumns: '1fr 1fr',
-                    backgroundColor: 'var(--bg-surface)',
-                    borderRadius: radius.lg,
-                    padding: 3,
-                    border: '1px solid var(--hairline)',
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 10,
+                    border: '1px solid #E5E7EB',
+                    overflow: 'hidden',
                   }}
                 >
                   {(['To Do', 'Done'] as const).map((st) => {
@@ -1196,14 +1430,14 @@ export const PlannerPage: React.FC = () => {
                         type="button"
                         onClick={() => updateTaskStatus(selectedTask.id, st)}
                         style={{
-                          padding: '6px 8px',
-                          borderRadius: radius.md,
+                          padding: '7px 10px',
                           border: 'none',
+                          borderRight: st === 'To Do' ? '1px solid #E5E7EB' : 'none',
                           cursor: 'pointer',
                           fontSize: 12,
                           fontWeight: 600,
-                          backgroundColor: active ? 'var(--type-95)' : 'transparent',
-                          color: active ? '#FFFFFF' : 'var(--type-60)',
+                          backgroundColor: active ? '#F3F4F6' : '#FFFFFF',
+                          color: active ? '#111827' : '#9CA3AF',
                         }}
                       >
                         {st}
@@ -1212,118 +1446,277 @@ export const PlannerPage: React.FC = () => {
                   })}
                 </div>
 
-                {/* Labels */}
+                {/* LABELS */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>LABELS</span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                    {selectedTask.labels.map((lbl) => (
-                      <Badge key={lbl} tone={lbl === 'Routine' ? 'blue' : 'neutral'}>{lbl}</Badge>
-                    ))}
-                  </div>
-                  <Input
-                    value={newLabelText}
-                    onChange={(e) => setNewLabelText(e.target.value)}
-                    placeholder="+ Add label"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newLabelText.trim()) {
-                        if (!selectedTask.labels.includes(newLabelText.trim())) {
-                          updateTask(selectedTask.id, {
-                            labels: [...selectedTask.labels, newLabelText.trim()],
-                          });
-                        }
-                        setNewLabelText('');
-                      }
+                  <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, letterSpacing: '0.04em' }}>LABELS</span>
+                  {selectedTask.labels.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                      {selectedTask.labels.map((lbl) => (
+                        <Badge key={lbl} tone={lbl === 'Routine' ? 'blue' : 'neutral'}>{lbl}</Badge>
+                      ))}
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      backgroundColor: '#F3F4F6',
+                      borderRadius: 10,
+                      padding: '0 12px',
+                      height: 36,
                     }}
-                  />
+                  >
+                    <input
+                      value={newLabelText}
+                      onChange={(e) => setNewLabelText(e.target.value)}
+                      placeholder="Add labels..."
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newLabelText.trim()) {
+                          if (!selectedTask.labels.includes(newLabelText.trim())) {
+                            updateTask(selectedTask.id, {
+                              labels: [...selectedTask.labels, newLabelText.trim()],
+                            });
+                          }
+                          setNewLabelText('');
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        border: 'none',
+                        outline: 'none',
+                        background: 'transparent',
+                        fontSize: 13,
+                        color: '#111827',
+                      }}
+                    />
+                    <Icon name="Plus" size={14} color="#6B7280" />
+                  </div>
                 </div>
 
-                {/* Start / End Date / Estimated Time / Project */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>START DATE</span>
-                  <Input
-                    value={selectedTask.plannedDay ?? 'Not set'}
-                    readOnly
-                  />
+                {/* START DATE */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, letterSpacing: '0.04em' }}>START DATE</span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      backgroundColor: '#F3F4F6',
+                      borderRadius: 10,
+                      padding: '0 12px',
+                      height: 36,
+                      fontSize: 13,
+                      fontWeight: 500,
+                      color: '#111827',
+                    }}
+                  >
+                    <span>
+                      {selectedTask.plannedDay
+                        ? `${selectedTask.plannedDay}, Dec ${(ALL_DAYS.find((d) => d.key === selectedTask.plannedDay)?.dateNum ?? 23) + weekOffset * 7} at ${selectedTask.plannedSlot === 'Afternoon' ? '1:00 PM' : selectedTask.plannedSlot === 'Evening' ? '6:00 PM' : '9:00 AM'}`
+                        : 'Not set'}
+                    </span>
+                    <Icon name="Plus" size={14} color="#6B7280" />
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>END DATE</span>
-                  <Input
-                    value={selectedTask.dueDate}
-                    onChange={(e) => updateTask(selectedTask.id, { dueDate: e.target.value })}
-                  />
+                {/* END DATE */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, letterSpacing: '0.04em' }}>END DATE</span>
+                  {editingEndDate ? (
+                    <Input
+                      autoFocus
+                      value={selectedTask.dueDate}
+                      onChange={(e) => updateTask(selectedTask.id, { dueDate: e.target.value })}
+                      onBlur={() => setEditingEndDate(false)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') setEditingEndDate(false);
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setEditingEndDate(true)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        backgroundColor: '#F3F4F6',
+                        borderRadius: 10,
+                        border: 'none',
+                        padding: '0 12px',
+                        height: 36,
+                        fontSize: 13,
+                        fontWeight: 500,
+                        color: selectedTask.dueDate ? '#111827' : '#6B7280',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>{selectedTask.dueDate || 'Not set'}</span>
+                      <Icon name="Plus" size={14} color="#6B7280" />
+                    </button>
+                  )}
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>ESTIMATED TIME (MIN)</span>
-                  <Input
-                    type="number"
-                    value={selectedTask.estimatedMinutes ?? 60}
-                    onChange={(e) =>
-                      updateTask(selectedTask.id, { estimatedMinutes: Number(e.target.value) || 0 })
-                    }
-                  />
+                {/* ESTIMATED TIME */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, letterSpacing: '0.04em' }}>ESTIMATED TIME</span>
+                  {editingEstimate ? (
+                    <Input
+                      autoFocus
+                      type="number"
+                      value={selectedTask.estimatedMinutes ?? 60}
+                      onChange={(e) =>
+                        updateTask(selectedTask.id, { estimatedMinutes: Number(e.target.value) || 0 })
+                      }
+                      onBlur={() => setEditingEstimate(false)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') setEditingEstimate(false);
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setEditingEstimate(true)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        backgroundColor: '#F3F4F6',
+                        borderRadius: 10,
+                        border: 'none',
+                        padding: '0 12px',
+                        height: 36,
+                        fontSize: 13,
+                        fontWeight: 500,
+                        color: selectedTask.estimatedMinutes ? '#111827' : '#6B7280',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>{selectedTask.estimatedMinutes ? `${selectedTask.estimatedMinutes}m` : 'Not set'}</span>
+                      <Icon name="Plus" size={14} color="#6B7280" />
+                    </button>
+                  )}
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>PROJECT</span>
+                {/* PROJECT */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, letterSpacing: '0.04em' }}>PROJECT</span>
                   <Select
                     value={selectedTask.projectId}
                     options={[
-                      { value: '', label: 'No project' },
+                      { value: '', label: 'Not set' },
                       ...projects.map((p) => ({ value: p.id, label: p.name })),
                     ]}
                     onChange={(val) => updateTask(selectedTask.id, { projectId: val })}
                   />
                 </div>
 
-                {/* Actions */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
-                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>ACTIONS</span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    leadingIcon="Send"
+                {/* ACTIONS */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+                  <span style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, letterSpacing: '0.04em' }}>ACTIONS</span>
+                  <button
+                    type="button"
+                    disabled={!selectedTask.projectId}
                     onClick={() => addToast('Sent for approval', 'success')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '8px 12px',
+                      borderRadius: 10,
+                      border: 'none',
+                      backgroundColor: '#FFFFFF',
+                      fontSize: 13,
+                      fontWeight: 500,
+                      color: selectedTask.projectId ? '#111827' : '#9CA3AF',
+                      cursor: selectedTask.projectId ? 'pointer' : 'not-allowed',
+                      textAlign: 'left',
+                    }}
                   >
-                    Send for approval
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    leadingIcon="Timer"
+                    <Icon name="Check" size={14} color={selectedTask.projectId ? '#374151' : '#D1D5DB'} />
+                    <span>Send for approval</span>
+                  </button>
+                  {!selectedTask.projectId && (
+                    <div style={{ fontSize: 11, lineHeight: '15px', color: '#6B7280', marginTop: -4 }}>
+                      Assign this task to a project with a client portal first.
+                    </div>
+                  )}
+                  <button
+                    type="button"
                     onClick={() => {
                       startTimer(selectedTask.id);
                       addToast(`Timer started for "${selectedTask.title}"`, 'neutral');
                     }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '9px 12px',
+                      borderRadius: 10,
+                      border: 'none',
+                      backgroundColor: '#F3F4F6',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: '#111827',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
                   >
-                    Timer
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    leadingIcon="RefreshCw"
+                    <Icon name="Timer" size={14} color="#374151" />
+                    <span>Timer</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       if (!selectedTask.labels.includes('Routine')) {
                         updateTask(selectedTask.id, { labels: [...selectedTask.labels, 'Routine'] });
                       }
                       addToast('Task set to repeat', 'success');
                     }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '9px 12px',
+                      borderRadius: 10,
+                      border: 'none',
+                      backgroundColor: '#F3F4F6',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: '#111827',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
                   >
-                    Repeat
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    leadingIcon="Archive"
+                    <Icon name="RefreshCw" size={14} color="#374151" />
+                    <span>Repeat</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       deleteTask(selectedTask.id);
                       setSelectedTaskId(null);
                       addToast('Task archived', 'neutral');
                     }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '9px 12px',
+                      borderRadius: 10,
+                      border: '1px solid #F97316',
+                      backgroundColor: '#FFFFFF',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: '#EA580C',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
                   >
-                    Archive
-                  </Button>
+                    <Icon name="Archive" size={14} color="#EA580C" />
+                    <span>Archive</span>
+                  </button>
                 </div>
               </div>
             </div>
