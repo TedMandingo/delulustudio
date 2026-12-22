@@ -23,6 +23,7 @@ import type {
   TaskStatus,
   ThemeMode,
   TimeEntry,
+  TimeOfDaySlot,
   WeekDay,
   WorkspaceBranding,
 } from '../types/monodesk';
@@ -153,7 +154,7 @@ interface AppState {
   updateTask: (taskId: string, patch: Partial<Task>) => void;
   deleteTask: (taskId: string) => void;
   updateTaskStatus: (taskId: string, status: TaskStatus) => void;
-  setTaskPlannedDay: (taskId: string, day: WeekDay) => void;
+  setTaskPlannedDay: (taskId: string, day: WeekDay, slot?: TimeOfDaySlot) => void;
 
   // Time Tracking
   upsertTimeEntry: (taskId: string, projectId: string, day: WeekDay, minutes: number) => void;
@@ -572,9 +573,11 @@ export const useAppStore = create<AppState>()(
         }));
       },
 
-      setTaskPlannedDay: (taskId, day) => {
+      setTaskPlannedDay: (taskId, day, slot) => {
         set((s) => ({
-          tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, plannedDay: day } : t)),
+          tasks: s.tasks.map((t) =>
+            t.id === taskId ? { ...t, plannedDay: day, ...(slot ? { plannedSlot: slot } : {}) } : t
+          ),
         }));
       },
 

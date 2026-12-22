@@ -7,13 +7,24 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Avatar } from '../components/ui/Avatar';
+import { IconButton } from '../components/ui/IconButton';
 import { FeatureGatePanel } from '../components/ui/FeedbackStates';
 import { Icon } from '../components/icons/Icon';
-import { radius } from '../theme/tokens';
+import { radius, shadow } from '../theme/tokens';
 import { typography } from '../theme/typography';
-import type { WeekDay } from '../types/monodesk';
+import type { TimeOfDaySlot, WeekDay } from '../types/monodesk';
 
-const ALL_DAYS: WeekDay[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const ALL_DAYS: { key: WeekDay; label: string; dateNum: number }[] = [
+  { key: 'Mon', label: 'MON', dateNum: 21 },
+  { key: 'Tue', label: 'TUE', dateNum: 22 },
+  { key: 'Wed', label: 'WED', dateNum: 23 },
+  { key: 'Thu', label: 'THU', dateNum: 24 },
+  { key: 'Fri', label: 'FRI', dateNum: 25 },
+  { key: 'Sat', label: 'SAT', dateNum: 26 },
+  { key: 'Sun', label: 'SUN', dateNum: 27 },
+];
+
+const SLOTS: TimeOfDaySlot[] = ['All day', 'Morning', 'Afternoon', 'Evening'];
 
 const formatHours = (mins: number) => {
   if (!mins) return '0h';
@@ -21,6 +32,15 @@ const formatHours = (mins: number) => {
   const m = mins % 60;
   return m ? `${h}h ${m}` : `${h}h`;
 };
+
+function inferSlot(scheduledTime?: string): TimeOfDaySlot {
+  if (!scheduledTime) return 'All day';
+  const hour = Number(scheduledTime.split(':')[0]);
+  if (Number.isNaN(hour)) return 'All day';
+  if (hour < 12) return 'Morning';
+  if (hour < 17) return 'Afternoon';
+  return 'Evening';
+}
 
 export const PlannerPage: React.FC = () => {
   const navigate = useNavigate();
@@ -30,6 +50,7 @@ export const PlannerPage: React.FC = () => {
   const projects = useAppStore((s) => s.projects);
   const clients = useAppStore((s) => s.clients);
   const setTaskPlannedDay = useAppStore((s) => s.setTaskPlannedDay);
+  const addTask = useAppStore((s) => s.addTask);
   const sendAgentPrompt = useAppStore((s) => s.sendAgentPrompt);
 
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'workweek'>('week');
@@ -42,6 +63,11 @@ export const PlannerPage: React.FC = () => {
   const [labelFilter, setLabelFilter] = useState('');
   const [assigneeFilter, setAssigneeFilter] = useState('');
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
+
+  // Hover + inline quick-add per day & slot
+  const [hoveredSlot, setHoveredSlot] = useState<{ day: WeekDay; slot: TimeOfDaySlot } | null>(null);
+  const [addingAt, setAddingAt] = useState<{ day: WeekDay; slot: TimeOfDaySlot } | null>(null);
+  const [newTaskTitle, setNewTaskTitle] = useState('');
 
   if (!enabled) {
     return (
@@ -67,8 +93,12 @@ export const PlannerPage: React.FC = () => {
     });
   }, [tasks, projects, clientFilter, projectFilter, labelFilter, assigneeFilter]);
 
-  const visibleDays: WeekDay[] =
-    viewMode === 'day' ? ['Tue'] : viewMode === 'workweek' ? ALL_DAYS.slice(0, 5) : ALL_DAYS;
+  const visibleDays =
+    viewMode === 'day'
+      ? ALL_DAYS.filter((d) => d.key === 'Tue')
+      : viewMode === 'workweek'
+        ? ALL_DAYS.slice(0, 5)
+        : ALL_DAYS;
 
   const unscheduledTasks = tasks.filter(
     (t) =>
@@ -82,6 +112,22 @@ export const PlannerPage: React.FC = () => {
     labelFilter && { key: 'label', label: `Label: ${labelFilter}`, clear: () => setLabelFilter('') },
     assigneeFilter && { key: 'assignee', label: `Assignee: ${assigneeFilter}`, clear: () => setAssigneeFilter('') },
   ].filter(Boolean) as { key: string; label: string; clear: () => void }[];
+
+  const handleQuickAdd = (day: WeekDay, slot: TimeOfDaySlot) => {
+    if (!newTaskTitle.trim()) return;
+    addTask({
+      projectId: projects[0]?.id ?? 'p1',
+      title: newTaskTitle.trim(),
+      status: 'To Do',
+      assignee: 'You',
+      dueDate: day === 'Tue' ? 'Today' : `${day} Dec`,
+      labels: ['Planned'],
+      plannedDay: day,
+      plannedSlot: slot,
+    });
+    setNewTaskTitle('');
+    setAddingAt(null);
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -100,7 +146,7 @@ export const PlannerPage: React.FC = () => {
             </Button>
           </div>
           <span style={{ ...typography.caption }}>
-            {weekOffset === 0 ? 'Current week' : weekOffset > 0 ? `+${weekOffset}w` : `${weekOffset}w`}
+            {weekOffset === 0 ? 'Dec 21 – Dec 27' : weekOffset > 0 ? `+${weekOffset}w` : `${weekOffset}w`}
           </span>
         </div>
 
@@ -228,7 +274,7 @@ export const PlannerPage: React.FC = () => {
             placeholder="Search tasks..."
             leadingIcon="Search"
           />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 480, overflowY: 'auto' }}>
             {unscheduledTasks.map((t) => (
               <div
                 key={t.id}
@@ -254,65 +300,224 @@ export const PlannerPage: React.FC = () => {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: `repeat(${visibleDays.length}, minmax(165px, 1fr))`,
+              gridTemplateColumns: `repeat(${visibleDays.length}, minmax(180px, 1fr))`,
               gap: 10,
-              minWidth: visibleDays.length * 165,
+              minWidth: visibleDays.length * 180,
             }}
           >
-            {visibleDays.map((day) => {
-              const dayTasks = filteredTasks.filter((t) => (t.plannedDay ?? 'Mon') === day);
-              const isToday = day === 'Tue' && weekOffset === 0;
+            {visibleDays.map((dayObj) => {
+              const isToday = dayObj.key === 'Tue' && weekOffset === 0;
+              const dayTasks = filteredTasks.filter((t) => (t.plannedDay ?? 'Mon') === dayObj.key);
+
               return (
                 <div
-                  key={day}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => {
-                    if (dragTaskId) {
-                      setTaskPlannedDay(dragTaskId, day);
-                      setDragTaskId(null);
-                    }
-                  }}
+                  key={dayObj.key}
                   style={{
-                    backgroundColor: 'var(--surface-subtle)',
+                    backgroundColor: 'var(--surface-white)',
                     borderRadius: radius.xl,
-                    padding: 12,
-                    minHeight: 380,
+                    padding: '14px 12px',
+                    minHeight: 540,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 10,
+                    justifyContent: 'space-between',
+                    gap: 12,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ ...typography.labelSmall }}>{day}</span>
-                      {isToday && <Badge tone="blue">Today</Badge>}
-                    </span>
-                    <span style={{ ...typography.monoXs, color: 'var(--type-40)' }}>{dayTasks.length}</span>
-                  </div>
-                  {dayTasks.map((t) => {
-                    const proj = projects.find((p) => p.id === t.projectId);
-                    const client = clients.find((c) => c.id === proj?.clientId);
-                    return (
-                      <Card
-                        key={t.id}
-                        padding={12}
-                        cardRadius={radius.lg}
-                        hoverable
-                        draggable
-                        onDragStart={() => setDragTaskId(t.id)}
-                        style={{ cursor: 'grab', display: 'flex', flexDirection: 'column', gap: 8 }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Avatar name={client?.name ?? 'S'} color={client?.avatarColor} size={18} />
-                          <span style={{ ...typography.monoXs, color: 'var(--type-60)' }}>
-                            {formatHours(t.trackedMinutes)}
+                  <div>
+                    {/* Column Header: TUE + Today pill + 22 */}
+                    <div style={{ paddingBottom: 10, borderBottom: '1px solid var(--hairline)', marginBottom: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 22 }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: 'var(--type-60)' }}>
+                          {dayObj.label}
+                        </span>
+                        {isToday && (
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: radius.xs,
+                              backgroundColor: '#161616',
+                              color: '#FFFFFF',
+                              fontSize: 11,
+                              fontWeight: 600,
+                            }}
+                          >
+                            Today
                           </span>
-                        </div>
-                        <div style={{ ...typography.bodySmall, fontWeight: 600 }}>{t.title}</div>
-                        <Badge tone={t.dueDate === 'Today' ? 'orange' : 'neutral'}>{t.dueDate}</Badge>
-                      </Card>
-                    );
-                  })}
+                        )}
+                      </div>
+                      <div style={{ fontSize: 22, lineHeight: '28px', fontWeight: 600, marginTop: 2 }}>
+                        {dayObj.dateNum + weekOffset * 7}
+                      </div>
+                    </div>
+
+                    {/* 4 Time-of-Day Slots */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                      {SLOTS.map((slot) => {
+                        const slotTasks = dayTasks.filter(
+                          (t) => (t.plannedSlot ?? inferSlot(t.scheduledTime)) === slot
+                        );
+                        const isHovered = hoveredSlot?.day === dayObj.key && hoveredSlot?.slot === slot;
+                        const isAdding = addingAt?.day === dayObj.key && addingAt?.slot === slot;
+
+                        return (
+                          <div
+                            key={slot}
+                            onMouseEnter={() => setHoveredSlot({ day: dayObj.key, slot })}
+                            onMouseLeave={() => setHoveredSlot(null)}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              setHoveredSlot({ day: dayObj.key, slot });
+                            }}
+                            onDrop={() => {
+                              if (dragTaskId) {
+                                setTaskPlannedDay(dragTaskId, dayObj.key, slot);
+                                setDragTaskId(null);
+                              }
+                            }}
+                            style={{
+                              minHeight: slot === 'All day' ? 42 : 76,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 8,
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 600,
+                                letterSpacing: '0.05em',
+                                color: 'var(--type-60)',
+                                textTransform: 'uppercase',
+                              }}
+                            >
+                              {slot}
+                            </div>
+
+                            {/* Hover Dashed Blue Line + Circular + Button */}
+                            {isHovered && !isAdding && (
+                              <div
+                                style={{
+                                  position: 'relative',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  height: 26,
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: '50%',
+                                    borderTop: '1.5px dashed var(--blue-ribbon)',
+                                    opacity: 0.7,
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Add task to ${dayObj.key} ${slot}`}
+                                  onClick={() => {
+                                    setAddingAt({ day: dayObj.key, slot });
+                                    setNewTaskTitle('');
+                                  }}
+                                  style={{
+                                    position: 'relative',
+                                    zIndex: 2,
+                                    width: 26,
+                                    height: 26,
+                                    borderRadius: radius.pill,
+                                    border: '1px solid var(--hairline)',
+                                    backgroundColor: '#FFFFFF',
+                                    color: 'var(--blue-ribbon)',
+                                    boxShadow: shadow.subtle,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Icon name="Plus" size={14} color="var(--blue-ribbon)" />
+                                </button>
+                              </div>
+                            )}
+
+                            {/* Inline Quick-Add Input inside the slot */}
+                            {isAdding && (
+                              <div
+                                style={{
+                                  padding: 8,
+                                  borderRadius: radius.lg,
+                                  backgroundColor: 'var(--surface-tint)',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: 6,
+                                }}
+                              >
+                                <Input
+                                  autoFocus
+                                  value={newTaskTitle}
+                                  onChange={(e) => setNewTaskTitle(e.target.value)}
+                                  placeholder={`Add to ${slot.toLowerCase()}…`}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleQuickAdd(dayObj.key, slot);
+                                    if (e.key === 'Escape') setAddingAt(null);
+                                  }}
+                                />
+                                <div style={{ display: 'flex', gap: 6 }}>
+                                  <Button size="sm" onClick={() => handleQuickAdd(dayObj.key, slot)}>
+                                    Add
+                                  </Button>
+                                  <IconButton icon="X" label="Cancel" size={28} onClick={() => setAddingAt(null)} />
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Tasks in this slot */}
+                            {slotTasks.map((t) => {
+                              const proj = projects.find((p) => p.id === t.projectId);
+                              const client = clients.find((c) => c.id === proj?.clientId);
+                              return (
+                                <Card
+                                  key={t.id}
+                                  padding={10}
+                                  cardRadius={radius.lg}
+                                  subtle
+                                  hoverable
+                                  draggable
+                                  onDragStart={() => setDragTaskId(t.id)}
+                                  style={{ cursor: 'grab', display: 'flex', flexDirection: 'column', gap: 6 }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                    <Avatar name={client?.name ?? 'S'} color={client?.avatarColor} size={16} />
+                                    <span style={{ ...typography.monoXs, color: 'var(--type-60)' }}>
+                                      {formatHours(t.trackedMinutes)}
+                                    </span>
+                                  </div>
+                                  <div style={{ ...typography.bodySmall, fontWeight: 600 }}>{t.title}</div>
+                                </Card>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Bottom + Add Task button */}
+                  <div style={{ paddingTop: 8, borderTop: '1px solid var(--hairline)', display: 'flex', justifyContent: 'center' }}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      leadingIcon="Plus"
+                      onClick={() => {
+                        setAddingAt({ day: dayObj.key, slot: 'Morning' });
+                        setNewTaskTitle('');
+                      }}
+                    >
+                      Add Task
+                    </Button>
+                  </div>
                 </div>
               );
             })}

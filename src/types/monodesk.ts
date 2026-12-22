@@ -129,6 +129,8 @@ export interface TaskComment {
   createdAt: string;
 }
 
+export type TimeOfDaySlot = 'All day' | 'Morning' | 'Afternoon' | 'Evening';
+
 export interface Task {
   id: string;
   projectId: string;
@@ -144,6 +146,7 @@ export interface Task {
   subtasks?: TaskSubtask[];
   comments?: TaskComment[];
   plannedDay?: WeekDay;
+  plannedSlot?: TimeOfDaySlot;
   scheduledTime?: string;
   isTodayFocus?: boolean;
 }
