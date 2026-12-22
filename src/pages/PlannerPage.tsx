@@ -51,7 +51,12 @@ export const PlannerPage: React.FC = () => {
   const clients = useAppStore((s) => s.clients);
   const setTaskPlannedDay = useAppStore((s) => s.setTaskPlannedDay);
   const addTask = useAppStore((s) => s.addTask);
+  const updateTask = useAppStore((s) => s.updateTask);
+  const deleteTask = useAppStore((s) => s.deleteTask);
+  const updateTaskStatus = useAppStore((s) => s.updateTaskStatus);
+  const startTimer = useAppStore((s) => s.startTimer);
   const sendAgentPrompt = useAppStore((s) => s.sendAgentPrompt);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'workweek'>('week');
   const [weekOffset, setWeekOffset] = useState(0);
@@ -64,10 +69,27 @@ export const PlannerPage: React.FC = () => {
   const [assigneeFilter, setAssigneeFilter] = useState('');
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
 
-  // Hover + inline quick-add per day & slot
+  // Hover + slot popover menu + Add to planner modal + Task detail modal
   const [hoveredSlot, setHoveredSlot] = useState<{ day: WeekDay; slot: TimeOfDaySlot } | null>(null);
-  const [addingAt, setAddingAt] = useState<{ day: WeekDay; slot: TimeOfDaySlot } | null>(null);
+  const [hoveredTaskId, setHoveredTaskId] = useState<string | null>(null);
+  const [slotMenuAt, setSlotMenuAt] = useState<{ day: WeekDay; slot: TimeOfDaySlot } | null>(null);
+  const [plannerModalAt, setPlannerModalAt] = useState<{
+    day: WeekDay;
+    slot: TimeOfDaySlot;
+    isRoutine?: boolean;
+  } | null>(null);
+  const [modalTab, setModalTab] = useState<'new' | 'existing'>('new');
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskProjectId, setNewTaskProjectId] = useState('');
+  const [newTaskEndDate, setNewTaskEndDate] = useState('2026-12-22');
+  const [existingSearch, setExistingSearch] = useState('');
+
+  // Task detail modal state
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
+  const [newCommentText, setNewCommentText] = useState('');
+  const [newLabelText, setNewLabelText] = useState('');
+  const [colabPrompt, setColabPrompt] = useState('');
 
   if (!enabled) {
     return (
@@ -113,21 +135,43 @@ export const PlannerPage: React.FC = () => {
     assigneeFilter && { key: 'assignee', label: `Assignee: ${assigneeFilter}`, clear: () => setAssigneeFilter('') },
   ].filter(Boolean) as { key: string; label: string; clear: () => void }[];
 
-  const handleQuickAdd = (day: WeekDay, slot: TimeOfDaySlot) => {
-    if (!newTaskTitle.trim()) return;
+  const openPlannerModal = (day: WeekDay, slot: TimeOfDaySlot, isRoutine = false) => {
+    const dayObj = ALL_DAYS.find((d) => d.key === day);
+    const dateNum = (dayObj?.dateNum ?? 22) + weekOffset * 7;
+    const clampedDay = String(Math.max(1, Math.min(31, dateNum))).padStart(2, '0');
+    setSlotMenuAt(null);
+    setPlannerModalAt({ day, slot, isRoutine });
+    setModalTab('new');
+    setNewTaskTitle('');
+    setNewTaskProjectId('');
+    setNewTaskEndDate(`2026-12-${clampedDay}`);
+    setExistingSearch('');
+  };
+
+  const handleCreatePlannerTask = () => {
+    if (!plannerModalAt || !newTaskTitle.trim()) return;
     addTask({
-      projectId: projects[0]?.id ?? 'p1',
+      projectId: newTaskProjectId,
       title: newTaskTitle.trim(),
       status: 'To Do',
       assignee: 'You',
-      dueDate: day === 'Tue' ? 'Today' : `${day} Dec`,
-      labels: ['Planned'],
-      plannedDay: day,
-      plannedSlot: slot,
+      dueDate: newTaskEndDate || (plannerModalAt.day === 'Tue' ? 'Today' : `${plannerModalAt.day} Dec`),
+      labels: plannerModalAt.isRoutine ? ['Routine', 'Planned'] : ['Planned'],
+      plannedDay: plannerModalAt.day,
+      plannedSlot: plannerModalAt.slot,
     });
+    addToast(
+      `${plannerModalAt.isRoutine ? 'Routine' : 'Task'} added to ${plannerModalAt.day} (${plannerModalAt.slot})`,
+      'success'
+    );
     setNewTaskTitle('');
-    setAddingAt(null);
+    setPlannerModalAt(null);
   };
+
+  const selectedTask = useMemo(
+    () => tasks.find((t) => t.id === selectedTaskId) ?? null,
+    [tasks, selectedTaskId]
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -357,13 +401,15 @@ export const PlannerPage: React.FC = () => {
                           (t) => (t.plannedSlot ?? inferSlot(t.scheduledTime)) === slot
                         );
                         const isHovered = hoveredSlot?.day === dayObj.key && hoveredSlot?.slot === slot;
-                        const isAdding = addingAt?.day === dayObj.key && addingAt?.slot === slot;
+                        const isMenuOpen = slotMenuAt?.day === dayObj.key && slotMenuAt?.slot === slot;
 
                         return (
                           <div
                             key={slot}
                             onMouseEnter={() => setHoveredSlot({ day: dayObj.key, slot })}
-                            onMouseLeave={() => setHoveredSlot(null)}
+                            onMouseLeave={() => {
+                              setHoveredSlot(null);
+                            }}
                             onDragOver={(e) => {
                               e.preventDefault();
                               setHoveredSlot({ day: dayObj.key, slot });
@@ -375,6 +421,7 @@ export const PlannerPage: React.FC = () => {
                               }
                             }}
                             style={{
+                              position: 'relative',
                               minHeight: slot === 'All day' ? 42 : 76,
                               display: 'flex',
                               flexDirection: 'column',
@@ -393,8 +440,8 @@ export const PlannerPage: React.FC = () => {
                               {slot}
                             </div>
 
-                            {/* Hover Dashed Blue Line + Circular + Button */}
-                            {isHovered && !isAdding && (
+                            {/* Hover Dashed Blue Line + Circular + Button + Popover Menu */}
+                            {(isHovered || isMenuOpen) && (
                               <div
                                 style={{
                                   position: 'relative',
@@ -416,10 +463,14 @@ export const PlannerPage: React.FC = () => {
                                 />
                                 <button
                                   type="button"
-                                  aria-label={`Add task to ${dayObj.key} ${slot}`}
-                                  onClick={() => {
-                                    setAddingAt({ day: dayObj.key, slot });
-                                    setNewTaskTitle('');
+                                  aria-label={`Add task or routine to ${dayObj.key} ${slot}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSlotMenuAt((prev) =>
+                                      prev?.day === dayObj.key && prev?.slot === slot
+                                        ? null
+                                        : { day: dayObj.key, slot }
+                                    );
                                   }}
                                   style={{
                                     position: 'relative',
@@ -439,37 +490,71 @@ export const PlannerPage: React.FC = () => {
                                 >
                                   <Icon name="Plus" size={14} color="var(--blue-ribbon)" />
                                 </button>
-                              </div>
-                            )}
 
-                            {/* Inline Quick-Add Input inside the slot */}
-                            {isAdding && (
-                              <div
-                                style={{
-                                  padding: 8,
-                                  borderRadius: radius.lg,
-                                  backgroundColor: 'var(--surface-tint)',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: 6,
-                                }}
-                              >
-                                <Input
-                                  autoFocus
-                                  value={newTaskTitle}
-                                  onChange={(e) => setNewTaskTitle(e.target.value)}
-                                  placeholder={`Add to ${slot.toLowerCase()}…`}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') handleQuickAdd(dayObj.key, slot);
-                                    if (e.key === 'Escape') setAddingAt(null);
-                                  }}
-                                />
-                                <div style={{ display: 'flex', gap: 6 }}>
-                                  <Button size="sm" onClick={() => handleQuickAdd(dayObj.key, slot)}>
-                                    Add
-                                  </Button>
-                                  <IconButton icon="X" label="Cancel" size={28} onClick={() => setAddingAt(null)} />
-                                </div>
+                                {isMenuOpen && (
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    style={{
+                                      position: 'absolute',
+                                      top: 30,
+                                      left: '50%',
+                                      transform: 'translateX(-50%)',
+                                      zIndex: 30,
+                                      minWidth: 146,
+                                      backgroundColor: 'var(--bg-surface)',
+                                      border: '1px solid var(--hairline)',
+                                      borderRadius: radius.lg,
+                                      boxShadow: shadow.modal,
+                                      padding: 4,
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: 2,
+                                    }}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => openPlannerModal(dayObj.key, slot, false)}
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        padding: '7px 10px',
+                                        borderRadius: radius.md,
+                                        border: 'none',
+                                        background: 'transparent',
+                                        cursor: 'pointer',
+                                        fontSize: 13,
+                                        fontWeight: 500,
+                                        color: 'var(--type-95)',
+                                        textAlign: 'left',
+                                      }}
+                                    >
+                                      <Icon name="Plus" size={14} color="var(--type-60)" />
+                                      Add task
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openPlannerModal(dayObj.key, slot, true)}
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        padding: '7px 10px',
+                                        borderRadius: radius.md,
+                                        border: 'none',
+                                        background: 'transparent',
+                                        cursor: 'pointer',
+                                        fontSize: 13,
+                                        fontWeight: 500,
+                                        color: 'var(--type-95)',
+                                        textAlign: 'left',
+                                      }}
+                                    >
+                                      <Icon name="RefreshCw" size={14} color="var(--type-60)" />
+                                      Add routine
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             )}
 
@@ -477,6 +562,8 @@ export const PlannerPage: React.FC = () => {
                             {slotTasks.map((t) => {
                               const proj = projects.find((p) => p.id === t.projectId);
                               const client = clients.find((c) => c.id === proj?.clientId);
+                              const isTaskHovered = hoveredTaskId === t.id;
+                              const isDone = t.status === 'Done';
                               return (
                                 <Card
                                   key={t.id}
@@ -486,15 +573,94 @@ export const PlannerPage: React.FC = () => {
                                   hoverable
                                   draggable
                                   onDragStart={() => setDragTaskId(t.id)}
-                                  style={{ cursor: 'grab', display: 'flex', flexDirection: 'column', gap: 6 }}
+                                  onMouseEnter={() => setHoveredTaskId(t.id)}
+                                  onMouseLeave={() => setHoveredTaskId(null)}
+                                  onClick={() => setSelectedTaskId(t.id)}
+                                  style={{
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 6,
+                                    opacity: isDone ? 0.65 : 1,
+                                  }}
                                 >
-                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                    <Avatar name={client?.name ?? 'S'} color={client?.avatarColor} size={16} />
-                                    <span style={{ ...typography.monoXs, color: 'var(--type-60)' }}>
-                                      {formatHours(t.trackedMinutes)}
-                                    </span>
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                                      <Avatar name={client?.name ?? (proj?.name || 'P')} color={client?.avatarColor} size={16} />
+                                      <span style={{ ...typography.monoXs, color: 'var(--type-60)' }}>
+                                        {formatHours(t.trackedMinutes)}
+                                      </span>
+                                    </div>
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 4,
+                                        opacity: isTaskHovered || isDone ? 1 : 0,
+                                        transition: 'opacity 120ms ease',
+                                      }}
+                                    >
+                                      <button
+                                        type="button"
+                                        title="Log time"
+                                        aria-label={`Log time for ${t.title}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          startTimer(t.id);
+                                          addToast(`Timer started for "${t.title}"`, 'neutral');
+                                        }}
+                                        style={{
+                                          width: 22,
+                                          height: 22,
+                                          borderRadius: radius.pill,
+                                          border: '1px solid var(--hairline)',
+                                          backgroundColor: 'var(--bg-surface)',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        <Icon name="Play" size={11} color="var(--type-70)" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title={isDone ? 'Mark as To Do' : 'Mark as done'}
+                                        aria-label={isDone ? `Mark ${t.title} To Do` : `Mark ${t.title} done`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          updateTaskStatus(t.id, isDone ? 'To Do' : 'Done');
+                                        }}
+                                        style={{
+                                          width: 22,
+                                          height: 22,
+                                          borderRadius: radius.pill,
+                                          border: isDone ? '1px solid #16a34a' : '1px solid var(--hairline)',
+                                          backgroundColor: isDone ? '#16a34a' : 'var(--bg-surface)',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        <Icon name="Check" size={11} color={isDone ? '#FFFFFF' : 'var(--type-70)'} />
+                                      </button>
+                                    </div>
                                   </div>
-                                  <div style={{ ...typography.bodySmall, fontWeight: 600 }}>{t.title}</div>
+                                  <div
+                                    style={{
+                                      ...typography.bodySmall,
+                                      fontWeight: 600,
+                                      textDecoration: isDone ? 'line-through' : 'none',
+                                    }}
+                                  >
+                                    {t.title}
+                                  </div>
+                                  {t.labels.includes('Routine') && (
+                                    <div>
+                                      <Badge tone="blue">Routine</Badge>
+                                    </div>
+                                  )}
                                 </Card>
                               );
                             })}
@@ -510,10 +676,7 @@ export const PlannerPage: React.FC = () => {
                       size="sm"
                       variant="ghost"
                       leadingIcon="Plus"
-                      onClick={() => {
-                        setAddingAt({ day: dayObj.key, slot: 'Morning' });
-                        setNewTaskTitle('');
-                      }}
+                      onClick={() => openPlannerModal(dayObj.key, 'Morning', false)}
                     >
                       Add Task
                     </Button>
@@ -524,6 +687,649 @@ export const PlannerPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Add to Planner Modal */}
+      {plannerModalAt && (
+        <div
+          onClick={() => setPlannerModalAt(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.35)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 60,
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 440,
+              backgroundColor: 'var(--bg-surface)',
+              borderRadius: radius.xl,
+              border: '1px solid var(--hairline)',
+              boxShadow: shadow.modal,
+              padding: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+              <div>
+                <h2 style={{ ...typography.h2, margin: 0 }}>
+                  {plannerModalAt.isRoutine ? 'Add routine to planner' : 'Add to planner'}
+                </h2>
+                <p style={{ ...typography.bodySmall, color: 'var(--type-60)', margin: '4px 0 0' }}>
+                  {plannerModalAt.day}, Dec {(ALL_DAYS.find((d) => d.key === plannerModalAt.day)?.dateNum ?? 22) + weekOffset * 7} · {plannerModalAt.slot}
+                </p>
+              </div>
+              <IconButton icon="X" label="Close" onClick={() => setPlannerModalAt(null)} />
+            </div>
+
+            {/* Tabs: New task | Existing */}
+            <div
+              style={{
+                display: 'inline-flex',
+                backgroundColor: 'var(--surface-tint)',
+                padding: 3,
+                borderRadius: radius.lg,
+                alignSelf: 'flex-start',
+              }}
+            >
+              {(['new', 'existing'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setModalTab(tab)}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: radius.md,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    backgroundColor: modalTab === tab ? 'var(--bg-surface)' : 'transparent',
+                    color: modalTab === tab ? 'var(--type-95)' : 'var(--type-60)',
+                    boxShadow: modalTab === tab ? shadow.subtle : 'none',
+                  }}
+                >
+                  {tab === 'new' ? 'New task' : 'Existing'}
+                </button>
+              ))}
+            </div>
+
+            {modalTab === 'new' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <Input
+                  autoFocus
+                  value={newTaskTitle}
+                  onChange={(e) => setNewTaskTitle(e.target.value)}
+                  placeholder="Enter a title..."
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleCreatePlannerTask();
+                  }}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ ...typography.caption, color: 'var(--type-60)' }}>Project</span>
+                    <Select
+                      value={newTaskProjectId}
+                      options={[
+                        { value: '', label: 'No project' },
+                        ...projects.map((p) => ({ value: p.id, label: p.name })),
+                      ]}
+                      onChange={setNewTaskProjectId}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ ...typography.caption, color: 'var(--type-60)' }}>End date</span>
+                    <Input
+                      type="date"
+                      value={newTaskEndDate}
+                      onChange={(e) => setNewTaskEndDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                  <Button variant="secondary" onClick={() => setPlannerModalAt(null)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleCreatePlannerTask} disabled={!newTaskTitle.trim()}>
+                    Save
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Input
+                  autoFocus
+                  leadingIcon="Search"
+                  value={existingSearch}
+                  onChange={(e) => setExistingSearch(e.target.value)}
+                  placeholder="Search existing tasks..."
+                />
+                <div style={{ maxHeight: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {tasks
+                    .filter(
+                      (t) =>
+                        !existingSearch.trim() ||
+                        t.title.toLowerCase().includes(existingSearch.toLowerCase())
+                    )
+                    .map((t) => {
+                      const proj = projects.find((p) => p.id === t.projectId);
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setTaskPlannedDay(t.id, plannerModalAt.day, plannerModalAt.slot);
+                            addToast(`Scheduled "${t.title}" for ${plannerModalAt.day} (${plannerModalAt.slot})`, 'success');
+                            setPlannerModalAt(null);
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            padding: '9px 12px',
+                            borderRadius: radius.lg,
+                            border: '1px solid var(--hairline)',
+                            backgroundColor: 'var(--surface-tint)',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ ...typography.bodySmall, fontWeight: 600, color: 'var(--type-95)' }}>
+                              {t.title}
+                            </div>
+                            <div style={{ ...typography.caption, color: 'var(--type-60)' }}>
+                              {proj?.name ?? 'No project'}
+                            </div>
+                          </div>
+                          <Badge tone={t.status === 'Done' ? 'green' : 'neutral'}>{t.status}</Badge>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Full Task Detail Modal */}
+      {selectedTask && (
+        <div
+          onClick={() => setSelectedTaskId(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.35)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 70,
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '94vw',
+              maxWidth: 880,
+              maxHeight: '88vh',
+              backgroundColor: 'var(--bg-surface)',
+              borderRadius: radius.xl,
+              border: '1px solid var(--hairline)',
+              boxShadow: shadow.modal,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
+            {/* Header */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 20px',
+                borderBottom: '1px solid var(--hairline)',
+                gap: 12,
+              }}
+            >
+              <input
+                value={selectedTask.title}
+                onChange={(e) => updateTask(selectedTask.id, { title: e.target.value })}
+                style={{
+                  ...typography.h2,
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  color: 'var(--type-95)',
+                  flex: 1,
+                }}
+              />
+              <IconButton icon="X" label="Close task modal" onClick={() => setSelectedTaskId(null)} />
+            </div>
+
+            {/* Two-column Body */}
+            <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+              {/* Left Pane */}
+              <div
+                style={{
+                  flex: 1,
+                  padding: 20,
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 18,
+                  borderRight: '1px solid var(--hairline)',
+                }}
+              >
+                {/* Description with toolbar */}
+                <div
+                  style={{
+                    border: '1px solid var(--hairline)',
+                    borderRadius: radius.lg,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '6px 10px',
+                      borderBottom: '1px solid var(--hairline)',
+                      backgroundColor: 'var(--surface-tint)',
+                      fontSize: 12,
+                      color: 'var(--type-60)',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>B</span>
+                    <span style={{ fontStyle: 'italic' }}>I</span>
+                    <span>Link</span>
+                    <span>List</span>
+                    <span>{'</>'}</span>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={selectedTask.description ?? ''}
+                    onChange={(e) => updateTask(selectedTask.id, { description: e.target.value })}
+                    placeholder="Add a description..."
+                    style={{
+                      width: '100%',
+                      border: 'none',
+                      outline: 'none',
+                      padding: 12,
+                      resize: 'vertical',
+                      fontFamily: 'inherit',
+                      fontSize: 13,
+                      color: 'var(--type-95)',
+                      backgroundColor: 'transparent',
+                    }}
+                  />
+                </div>
+
+                {/* Links */}
+                <div>
+                  <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 6 }}>
+                    LINKS
+                  </div>
+                  <div style={{ ...typography.bodySmall, color: 'var(--type-50)' }}>No links attached yet.</div>
+                </div>
+
+                {/* Subtasks */}
+                <div>
+                  <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 6 }}>
+                    SUBTASKS ({selectedTask.subtasks?.length ?? 0})
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {(selectedTask.subtasks ?? []).map((st) => (
+                      <label
+                        key={st.id}
+                        style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={st.done}
+                          onChange={() => {
+                            const updated = (selectedTask.subtasks ?? []).map((item) =>
+                              item.id === st.id ? { ...item, done: !item.done } : item
+                            );
+                            updateTask(selectedTask.id, { subtasks: updated });
+                          }}
+                        />
+                        <span style={{ textDecoration: st.done ? 'line-through' : 'none', color: st.done ? 'var(--type-50)' : 'var(--type-95)' }}>
+                          {st.title}
+                        </span>
+                      </label>
+                    ))}
+                    <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                      <Input
+                        value={newSubtaskTitle}
+                        onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                        placeholder="Add subtask..."
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && newSubtaskTitle.trim()) {
+                            updateTask(selectedTask.id, {
+                              subtasks: [
+                                ...(selectedTask.subtasks ?? []),
+                                { id: `st-${Date.now()}`, title: newSubtaskTitle.trim(), done: false },
+                              ],
+                            });
+                            setNewSubtaskTitle('');
+                          }
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Comments */}
+                <div>
+                  <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 6 }}>
+                    COMMENTS ({selectedTask.comments?.length ?? 0})
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {(selectedTask.comments ?? []).map((c) => (
+                      <div
+                        key={c.id}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: radius.md,
+                          backgroundColor: 'var(--surface-tint)',
+                          fontSize: 13,
+                        }}
+                      >
+                        <strong>{c.author}:</strong> {c.text}
+                      </div>
+                    ))}
+                    <Input
+                      value={newCommentText}
+                      onChange={(e) => setNewCommentText(e.target.value)}
+                      placeholder="Write a comment..."
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newCommentText.trim()) {
+                          updateTask(selectedTask.id, {
+                            comments: [
+                              ...(selectedTask.comments ?? []),
+                              {
+                                id: `cm-${Date.now()}`,
+                                author: 'You',
+                                text: newCommentText.trim(),
+                                createdAt: 'Just now',
+                              },
+                            ],
+                          });
+                          setNewCommentText('');
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Files / Time / Activity */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div>
+                    <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 4 }}>
+                      FILES
+                    </div>
+                    <Button size="sm" variant="secondary" leadingIcon="Upload" onClick={() => addToast('File picker ready', 'neutral')}>
+                      Upload files
+                    </Button>
+                  </div>
+                  <div>
+                    <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 4 }}>
+                      TIME
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ ...typography.monoXs }}>{formatHours(selectedTask.trackedMinutes)}</span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        leadingIcon="Play"
+                        onClick={() => {
+                          startTimer(selectedTask.id);
+                          addToast(`Timer started for "${selectedTask.title}"`, 'neutral');
+                        }}
+                      >
+                        Log time
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700, marginBottom: 4 }}>
+                    ACTIVITY
+                  </div>
+                  <div style={{ ...typography.caption, color: 'var(--type-50)' }}>
+                    Scheduled for {selectedTask.plannedDay ?? 'Unscheduled'} ({selectedTask.plannedSlot ?? 'All day'})
+                  </div>
+                </div>
+
+                {/* Colab with Co-Worker */}
+                <div
+                  style={{
+                    marginTop: 'auto',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: 8,
+                    borderRadius: radius.lg,
+                    border: '1px solid var(--hairline)',
+                    backgroundColor: 'var(--surface-tint)',
+                  }}
+                >
+                  <Icon name="Bot" size={16} color="var(--blue-ribbon)" />
+                  <input
+                    value={colabPrompt}
+                    onChange={(e) => setColabPrompt(e.target.value)}
+                    placeholder="Colab with Co-Worker on this task..."
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && colabPrompt.trim()) {
+                        sendAgentPrompt(`Task "${selectedTask.title}": ${colabPrompt.trim()}`);
+                        setColabPrompt('');
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      outline: 'none',
+                      background: 'transparent',
+                      fontSize: 13,
+                      color: 'var(--type-95)',
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      sendAgentPrompt(
+                        colabPrompt.trim()
+                          ? `Task "${selectedTask.title}": ${colabPrompt.trim()}`
+                          : `Help me plan and execute the task "${selectedTask.title}"`
+                      );
+                      setColabPrompt('');
+                    }}
+                  >
+                    Ask
+                  </Button>
+                </div>
+              </div>
+
+              {/* Right Sidebar */}
+              <div
+                style={{
+                  width: 260,
+                  padding: 18,
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                  backgroundColor: 'var(--surface-tint)',
+                }}
+              >
+                {/* To Do | Done toggle */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    backgroundColor: 'var(--bg-surface)',
+                    borderRadius: radius.lg,
+                    padding: 3,
+                    border: '1px solid var(--hairline)',
+                  }}
+                >
+                  {(['To Do', 'Done'] as const).map((st) => {
+                    const active = selectedTask.status === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => updateTaskStatus(selectedTask.id, st)}
+                        style={{
+                          padding: '6px 8px',
+                          borderRadius: radius.md,
+                          border: 'none',
+                          cursor: 'pointer',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          backgroundColor: active ? 'var(--type-95)' : 'transparent',
+                          color: active ? '#FFFFFF' : 'var(--type-60)',
+                        }}
+                      >
+                        {st}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Labels */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>LABELS</span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    {selectedTask.labels.map((lbl) => (
+                      <Badge key={lbl} tone={lbl === 'Routine' ? 'blue' : 'neutral'}>{lbl}</Badge>
+                    ))}
+                  </div>
+                  <Input
+                    value={newLabelText}
+                    onChange={(e) => setNewLabelText(e.target.value)}
+                    placeholder="+ Add label"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && newLabelText.trim()) {
+                        if (!selectedTask.labels.includes(newLabelText.trim())) {
+                          updateTask(selectedTask.id, {
+                            labels: [...selectedTask.labels, newLabelText.trim()],
+                          });
+                        }
+                        setNewLabelText('');
+                      }
+                    }}
+                  />
+                </div>
+
+                {/* Start / End Date / Estimated Time / Project */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>START DATE</span>
+                  <Input
+                    value={selectedTask.plannedDay ?? 'Not set'}
+                    readOnly
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>END DATE</span>
+                  <Input
+                    value={selectedTask.dueDate}
+                    onChange={(e) => updateTask(selectedTask.id, { dueDate: e.target.value })}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>ESTIMATED TIME (MIN)</span>
+                  <Input
+                    type="number"
+                    value={selectedTask.estimatedMinutes ?? 60}
+                    onChange={(e) =>
+                      updateTask(selectedTask.id, { estimatedMinutes: Number(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>PROJECT</span>
+                  <Select
+                    value={selectedTask.projectId}
+                    options={[
+                      { value: '', label: 'No project' },
+                      ...projects.map((p) => ({ value: p.id, label: p.name })),
+                    ]}
+                    onChange={(val) => updateTask(selectedTask.id, { projectId: val })}
+                  />
+                </div>
+
+                {/* Actions */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+                  <span style={{ ...typography.caption, color: 'var(--type-60)', fontWeight: 700 }}>ACTIONS</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leadingIcon="Send"
+                    onClick={() => addToast('Sent for approval', 'success')}
+                  >
+                    Send for approval
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leadingIcon="Timer"
+                    onClick={() => {
+                      startTimer(selectedTask.id);
+                      addToast(`Timer started for "${selectedTask.title}"`, 'neutral');
+                    }}
+                  >
+                    Timer
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leadingIcon="RefreshCw"
+                    onClick={() => {
+                      if (!selectedTask.labels.includes('Routine')) {
+                        updateTask(selectedTask.id, { labels: [...selectedTask.labels, 'Routine'] });
+                      }
+                      addToast('Task set to repeat', 'success');
+                    }}
+                  >
+                    Repeat
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leadingIcon="Archive"
+                    onClick={() => {
+                      deleteTask(selectedTask.id);
+                      setSelectedTaskId(null);
+                      addToast('Task archived', 'neutral');
+                    }}
+                  >
+                    Archive
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
