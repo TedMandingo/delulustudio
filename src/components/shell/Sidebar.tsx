@@ -1,27 +1,38 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/useAppStore';
 import { Icon } from '../icons/Icon';
 import { IconButton } from '../ui/IconButton';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
 import { Avatar } from '../ui/Avatar';
 import { NavItem } from './NavItem';
 import { NavSection } from './NavSection';
-import { radius, size, motion } from '../../theme/tokens';
+import { radius, shadow, size, motion } from '../../theme/tokens';
+import type { FeatureFlags } from '../../types/monodesk';
 
 export const Sidebar: React.FC = () => {
   const navigate = useNavigate();
   const compact = useAppStore((s) => s.sidebarCompact);
   const setCompact = useAppStore((s) => s.setSidebarCompact);
   const features = useAppStore((s) => s.features);
+  const toggleFeature = useAppStore((s) => s.toggleFeature);
   const branding = useAppStore((s) => s.branding);
   const projects = useAppStore((s) => s.projects);
+  const tasks = useAppStore((s) => s.tasks);
   const clients = useAppStore((s) => s.clients);
   const invoices = useAppStore((s) => s.invoices);
+  const activity = useAppStore((s) => s.activity);
   const themeMode = useAppStore((s) => s.themeMode);
   const toggleTheme = useAppStore((s) => s.toggleTheme);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const setShortcutsOpen = useAppStore((s) => s.setShortcutsOpen);
+  const startTimer = useAppStore((s) => s.startTimer);
   const agentMessages = useAppStore((s) => s.agentMessages);
+
+  const [timerModalOpen, setTimerModalOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [customiseOpen, setCustomiseOpen] = useState(false);
 
   const activeProjects = projects.filter((p) => !p.archived);
   const activeClients = clients.filter((c) => !c.archived);
@@ -280,7 +291,7 @@ export const Sidebar: React.FC = () => {
             badgeCount={features.sidebarCounts ? activeClients.length : undefined}
             compact={compact}
           />
-          <NavItem to="/portal-home" label="Client Portals" icon="Globe" compact={compact} featureEnabled={features.clientPortals} />
+          <NavItem to="/client-portal" label="Client Portals" icon="Globe" compact={compact} featureEnabled={features.clientPortals} />
           <NavItem to="/client-updates" label="Client Updates" icon="Send" compact={compact} featureEnabled={features.clientUpdates} />
         </NavSection>
       </nav>
@@ -296,30 +307,220 @@ export const Sidebar: React.FC = () => {
           paddingTop: 10,
           borderTop: '1px solid var(--hairline)',
           marginTop: 8,
+          position: 'relative',
         }}
       >
         <IconButton
+          icon="Timer"
+          label="Start timer"
+          size={30}
+          iconSize={15}
+          onClick={() => setTimerModalOpen(true)}
+        />
+        {features.sidebarNotifications && (
+          <IconButton
+            icon="AlertCircle"
+            label="Notifications"
+            size={30}
+            iconSize={15}
+            onClick={() => setNotifOpen((o) => !o)}
+          />
+        )}
+        {features.sidebarCustomise && (
+          <IconButton
+            icon="Sparkles"
+            label="Customise sidebar"
+            size={30}
+            iconSize={15}
+            onClick={() => setCustomiseOpen(true)}
+          />
+        )}
+        <IconButton
           icon={themeMode === 'light' ? 'Moon' : 'Sun'}
           label={themeMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-          size={32}
-          iconSize={16}
+          size={30}
+          iconSize={15}
           onClick={toggleTheme}
         />
         <IconButton
           icon="HelpCircle"
           label="Keyboard shortcuts (?)"
-          size={32}
-          iconSize={16}
+          size={30}
+          iconSize={15}
           onClick={() => setShortcutsOpen(true)}
         />
         <IconButton
           icon="Settings"
           label="Settings"
-          size={32}
-          iconSize={16}
+          size={30}
+          iconSize={15}
           onClick={() => navigate('/settings/profile')}
         />
+
+        {notifOpen && (
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 44,
+              left: 0,
+              width: 260,
+              padding: 12,
+              borderRadius: radius.lg,
+              backgroundColor: 'var(--surface-white)',
+              boxShadow: shadow.elevated,
+              border: '1px solid var(--hairline)',
+              zIndex: 80,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600 }}>Notifications</span>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--type-60)' }}
+              >
+                ×
+              </button>
+            </div>
+            {activity.length === 0 ? (
+              <div style={{ fontSize: 12, color: 'var(--type-60)' }}>You&apos;re all caught up.</div>
+            ) : (
+              activity.map((ev) => (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => {
+                    setNotifOpen(false);
+                    navigate(ev.route);
+                  }}
+                  style={{
+                    border: 'none',
+                    backgroundColor: 'var(--surface-tint)',
+                    borderRadius: radius.xs,
+                    padding: '8px 10px',
+                    textAlign: 'left',
+                    fontSize: 12,
+                    color: 'var(--type)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div>{ev.text}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--type-40)', marginTop: 2 }}>{ev.timeAgo}</div>
+                </button>
+              ))
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setNotifOpen(false);
+                navigate('/settings/emails');
+              }}
+            >
+              View all notifications
+            </Button>
+          </div>
+        )}
       </div>
+
+      {/* Start Timer Picker Modal */}
+      <Modal open={timerModalOpen} onClose={() => setTimerModalOpen(false)} title="Start timer" maxWidth={420}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {tasks.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                startTimer(t.id);
+                setTimerModalOpen(false);
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 12px',
+                borderRadius: radius.xs,
+                border: 'none',
+                backgroundColor: 'var(--surface-tint)',
+                color: 'var(--type)',
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <span>{t.title}</span>
+              <Icon name="Play" size={14} color="var(--blue-ribbon)" />
+            </button>
+          ))}
+        </div>
+      </Modal>
+
+      {/* Customise Sidebar Modal */}
+      <Modal
+        open={customiseOpen}
+        onClose={() => setCustomiseOpen(false)}
+        title="Customise"
+        subtitle="Features and sidebar"
+        maxWidth={440}
+        footer={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setCustomiseOpen(false);
+              navigate('/settings/features');
+            }}
+          >
+            All feature settings
+          </Button>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {(
+            [
+              ['today', 'Today'],
+              ['leads', 'Leads'],
+              ['research', 'Research'],
+              ['meetings', 'Meetings'],
+              ['proposals', 'Proposals'],
+              ['planner', 'Planner'],
+              ['timeTracking', 'Time Tracking'],
+              ['invoices', 'Invoices'],
+              ['coworker', 'Co-worker'],
+              ['clientPortals', 'Client Portals'],
+              ['clientUpdates', 'Client Updates'],
+              ['sidebarCounts', 'Counts in the sidebar'],
+            ] as [keyof FeatureFlags, string][]
+          ).map(([key, label]) => (
+            <label
+              key={key}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '8px 12px',
+                borderRadius: radius.xs,
+                backgroundColor: 'var(--surface-tint)',
+                fontSize: 13,
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              <span>{label}</span>
+              <input
+                type="checkbox"
+                checked={features[key]}
+                onChange={() => toggleFeature(key)}
+                style={{ width: 16, height: 16, accentColor: 'var(--blue-ribbon)' }}
+              />
+            </label>
+          ))}
+        </div>
+      </Modal>
     </aside>
   );
 };

@@ -27,6 +27,7 @@ const MeetingsPage = lazy(() => import('./pages/MeetingsPage').then((m) => ({ de
 const ResearchPage = lazy(() => import('./pages/ResearchPage').then((m) => ({ default: m.ResearchPage })));
 const AgentPage = lazy(() => import('./pages/AgentPage').then((m) => ({ default: m.AgentPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 const AppRoutes: React.FC = () => {
   const navigate = useNavigate();
@@ -161,7 +162,7 @@ const AppRoutes: React.FC = () => {
                 <Route path="/agent/basewidget" element={wrap('Widget Builder', <AgentPage />)} />
                 <Route path="/agent/colorpalette" element={wrap('Color Palette', <AgentPage />)} />
                 <Route path="/settings/*" element={wrap('Settings', <SettingsPage />)} />
-                <Route path="*" element={<Navigate to="/today" replace />} />
+                <Route path="*" element={wrap('Not Found', <NotFoundPage />)} />
               </Routes>
             </AppShell>
           }

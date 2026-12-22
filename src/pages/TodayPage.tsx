@@ -57,6 +57,8 @@ function CollapsibleSection({
 
 export const TodayPage: React.FC = () => {
   const navigate = useNavigate();
+  const todayEnabled = useAppStore((s) => s.features.today);
+  const toggleFeature = useAppStore((s) => s.toggleFeature);
   const userName = useAppStore((s) => s.userName);
   const tasks = useAppStore((s) => s.tasks);
   const projects = useAppStore((s) => s.projects);
@@ -65,6 +67,23 @@ export const TodayPage: React.FC = () => {
   const meetings = useAppStore((s) => s.meetings);
   const startTimer = useAppStore((s) => s.startTimer);
   const updateTaskStatus = useAppStore((s) => s.updateTaskStatus);
+
+  if (!todayEnabled) {
+    return (
+      <Card style={{ textAlign: 'center', padding: '56px 24px', maxWidth: 480, margin: '48px auto' }}>
+        <h2 style={{ ...typography.h2, margin: '0 0 8px' }}>Today</h2>
+        <p style={{ ...typography.bodyMedium, color: 'var(--type-60)', margin: '0 0 20px' }}>
+          Today is off by default. Turn it on to see a daily brief of what needs your attention.
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <Button onClick={() => toggleFeature('today')}>Turn on</Button>
+          <Button variant="ghost" onClick={() => navigate('/settings/features')}>
+            Choosing which features show
+          </Button>
+        </div>
+      </Card>
+    );
+  }
 
   const focusTask = tasks.find((t) => t.isTodayFocus) ?? tasks[0];
   const dueToday = tasks.filter((t) => t.dueDate === 'Today');

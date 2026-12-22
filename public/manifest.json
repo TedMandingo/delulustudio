@@ -1,0 +1,15 @@
+{
+  "short_name": "MonoDesk",
+  "name": "MonoDesk — Less Admin. More creative flow.",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#1C64F5",
+  "background_color": "#E5EAED"
+}

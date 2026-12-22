@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { Select } from '../components/ui/Select';
+import { FeatureGatePanel } from '../components/ui/FeedbackStates';
 import { Icon } from '../components/icons/Icon';
 import { radius } from '../theme/tokens';
 import { typography } from '../theme/typography';
@@ -18,6 +21,9 @@ const formatMinutes = (mins: number) => {
 };
 
 export const TimeTrackingPage: React.FC = () => {
+  const navigate = useNavigate();
+  const enabled = useAppStore((s) => s.features.timeTracking);
+  const toggleFeature = useAppStore((s) => s.toggleFeature);
   const tasks = useAppStore((s) => s.tasks);
   const projects = useAppStore((s) => s.projects);
   const timeEntries = useAppStore((s) => s.timeEntries);
@@ -25,12 +31,26 @@ export const TimeTrackingPage: React.FC = () => {
   const startTimer = useAppStore((s) => s.startTimer);
   const runningTaskId = useAppStore((s) => s.runningTaskId);
   const stopTimer = useAppStore((s) => s.stopTimer);
+  const sendAgentPrompt = useAppStore((s) => s.sendAgentPrompt);
 
-  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('week');
+  const [period, setPeriod] = useState<'day' | 'week' | 'workweek'>('week');
+  const [billingFilter, setBillingFilter] = useState('All');
+  const [weekOffset, setWeekOffset] = useState(0);
   const [editingCell, setEditingCell] = useState<{ taskId: string; day: WeekDay } | null>(null);
   const [editValue, setEditValue] = useState('');
 
-  const visibleDays: WeekDay[] = period === 'day' ? ['Tue'] : DAYS;
+  if (!enabled) {
+    return (
+      <FeatureGatePanel
+        featureName="Time Tracking"
+        description="Run a timer or log hours against tasks and projects."
+        onEnable={() => toggleFeature('timeTracking')}
+      />
+    );
+  }
+
+  const visibleDays: WeekDay[] =
+    period === 'day' ? ['Tue'] : period === 'workweek' ? DAYS.slice(0, 5) : DAYS;
 
   const getMinutes = (taskId: string, day: WeekDay) =>
     timeEntries.find((e) => e.taskId === taskId && e.day === day)?.minutes ?? 0;
@@ -46,29 +66,62 @@ export const TimeTrackingPage: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <p style={{ ...typography.caption, margin: '0 0 6px' }}>
-            Total logged: {formatMinutes(totalWeekMinutes)}
-          </p>
-          <h1 style={{ ...typography.h1, margin: 0 }}>Time Tracking</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <p style={{ ...typography.caption, margin: '0 0 4px' }}>
+              Total logged: {formatMinutes(totalWeekMinutes)}
+            </p>
+            <h1 style={{ ...typography.h1, margin: 0 }}>Time Tracking</h1>
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <Button size="sm" variant="secondary" onClick={() => setWeekOffset((w) => w - 1)}>‹</Button>
+            <Button size="sm" variant="secondary" onClick={() => setWeekOffset(0)}>Today</Button>
+            <Button size="sm" variant="secondary" onClick={() => setWeekOffset((w) => w + 1)}>›</Button>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {(['day', 'week', 'month'] as const).map((p) => (
-            <Button
-              key={p}
-              size="sm"
-              variant={period === p ? 'primary' : 'secondary'}
-              onClick={() => setPeriod(p)}
-            >
-              {p[0].toUpperCase() + p.slice(1)}
-            </Button>
-          ))}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Button size="sm" variant={period === 'day' ? 'primary' : 'secondary'} onClick={() => setPeriod('day')}>
+            Day
+          </Button>
+          <Button size="sm" variant={period === 'week' ? 'primary' : 'secondary'} onClick={() => setPeriod('week')}>
+            Week
+          </Button>
+          <Button size="sm" variant={period === 'workweek' ? 'primary' : 'secondary'} onClick={() => setPeriod('workweek')}>
+            Hide Weekends
+          </Button>
+          <Select
+            value={billingFilter}
+            onChange={setBillingFilter}
+            options={[
+              { value: 'All', label: 'Billing: All' },
+              { value: 'Unbilled', label: 'Billing: Unbilled' },
+              { value: 'Billed', label: 'Billing: Billed' },
+              { value: 'Paid', label: 'Billing: Paid' },
+            ]}
+            style={{ width: 150 }}
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon="Bot"
+            onClick={() => {
+              sendAgentPrompt('Log my time for today based on my tasks');
+              navigate('/agent');
+            }}
+          >
+            Log with Co-Worker
+          </Button>
+          <Button size="sm" leadingIcon="Receipt" onClick={() => navigate('/invoices/new')}>
+            Invoice my time
+          </Button>
         </div>
       </header>
 
       <Card padding={16} style={{ overflowX: 'auto' }}>
         <p style={{ ...typography.caption, margin: '0 0 12px' }}>
           Click any cell to edit logged minutes inline, or start the global timer on any task.
+          {weekOffset !== 0 && ` (Week offset: ${weekOffset > 0 ? `+${weekOffset}` : weekOffset})`}
         </p>
         <div style={{ minWidth: period === 'day' ? 420 : 860 }}>
           {/* Grid Header */}
@@ -84,7 +137,7 @@ export const TimeTrackingPage: React.FC = () => {
               color: 'var(--type-60)',
             }}
           >
-            <span>Task</span>
+            <span>Projects and Tasks ({tasks.length})</span>
             {visibleDays.map((d) => (
               <span key={d} style={{ textAlign: 'center' }}>
                 {d}

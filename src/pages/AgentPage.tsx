@@ -5,10 +5,29 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
+import { Modal } from '../components/ui/Modal';
 import { Icon } from '../components/icons/Icon';
 import { FeatureGatePanel } from '../components/ui/FeedbackStates';
 import { brandColors, radius } from '../theme/tokens';
 import { typography } from '../theme/typography';
+
+const SHORTCUTS = {
+  Create: [
+    'New project from a brief',
+    'Add a client',
+    'Start an invoice',
+    'Start a proposal',
+    'Find fonts & brand refs',
+  ],
+  'Plan & review': [
+    'Plan my day',
+    "What's due this week",
+    'Triage my tasks',
+    'Log my time',
+    'Export my time',
+    'Draft a client update',
+  ],
+};
 
 export const AgentPage: React.FC = () => {
   const location = useLocation();
@@ -17,13 +36,18 @@ export const AgentPage: React.FC = () => {
   const toggleFeature = useAppStore((s) => s.toggleFeature);
   const messages = useAppStore((s) => s.agentMessages);
   const sendPrompt = useAppStore((s) => s.sendAgentPrompt);
+  const projects = useAppStore((s) => s.projects).filter((p) => !p.archived);
+  const clients = useAppStore((s) => s.clients).filter((c) => !c.archived);
 
   const [input, setInput] = useState('');
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
+  const [attachedContext, setAttachedContext] = useState<string[]>([]);
 
   if (!enabled) {
     return (
       <FeatureGatePanel
-        featureName="Co-worker AI"
+        featureName="Co-worker AI (Mocha)"
         description="An AI teammate that reads your real clients, projects, tasks, and time entries to plan your day and draft work."
         onEnable={() => toggleFeature('coworker')}
       />
@@ -36,7 +60,8 @@ export const AgentPage: React.FC = () => {
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim()) return;
-    sendPrompt(input.trim());
+    const ctx = attachedContext.length ? ` [Context: ${attachedContext.join(', ')}]` : '';
+    sendPrompt(`${input.trim()}${ctx}`);
     setInput('');
   };
 
@@ -44,10 +69,10 @@ export const AgentPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 880, margin: '0 auto' }}>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <p style={{ ...typography.caption, margin: '0 0 6px' }}>Connected to live workspace data</p>
-          <h1 style={{ ...typography.h1, margin: 0 }}>Co-worker</h1>
+          <p style={{ ...typography.caption, margin: '0 0 6px' }}>Working with Co-worker Mocha</p>
+          <h1 style={{ ...typography.h1, margin: 0 }}>Co-worker · Mocha</h1>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <Button size="sm" variant={!isPalette && !isWidget ? 'primary' : 'secondary'} onClick={() => navigate('/agent/new')}>
             Chat
           </Button>
@@ -98,17 +123,21 @@ export const AgentPage: React.FC = () => {
         </Card>
       ) : (
         <>
-          {/* Quick prompts */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {[
-              'Plan my day from today’s tasks',
-              'Draft an invoice from logged hours',
-              'Draft a client update for Kova Roasters',
-            ].map((q) => (
-              <Button key={q} size="sm" variant="secondary" leadingIcon="Sparkles" onClick={() => sendPrompt(q)}>
-                {q}
-              </Button>
-            ))}
+          {/* Suggested prompts */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={{ ...typography.labelSmall, color: 'var(--type-60)' }}>What can I help with?</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                'Help me plan my day',
+                'Help me reply to a client’s email',
+                'Help me turn a rough idea into next steps',
+                'Draft an invoice from logged hours',
+              ].map((q) => (
+                <Button key={q} size="sm" variant="secondary" leadingIcon="Sparkles" onClick={() => sendPrompt(q)}>
+                  {q}
+                </Button>
+              ))}
+            </div>
           </div>
 
           {/* Chat Thread */}
@@ -161,17 +190,106 @@ export const AgentPage: React.FC = () => {
               </div>
             ))}
 
-            <form onSubmit={handleSend} style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask Co-worker to plan your day, draft an invoice, or summarize a project…"
-              />
-              <Button type="submit" leadingIcon="Send">
-                Send
-              </Button>
+            {attachedContext.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {attachedContext.map((ctx) => (
+                  <button
+                    key={ctx}
+                    type="button"
+                    onClick={() => setAttachedContext((p) => p.filter((x) => x !== ctx))}
+                    style={{
+                      border: 'none',
+                      borderRadius: radius.pill,
+                      backgroundColor: 'var(--highlighter)',
+                      color: '#161616',
+                      padding: '4px 10px',
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {ctx} ×
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <form onSubmit={handleSend} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Input
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Plan my day… or Draft something…"
+                />
+                <Button type="submit" leadingIcon="Send">
+                  Send
+                </Button>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Button type="button" size="sm" variant="ghost" leadingIcon="Plus" onClick={() => setContextOpen(true)}>
+                  Add context
+                </Button>
+                <Button type="button" size="sm" variant="ghost" leadingIcon="Sparkles" onClick={() => setShortcutsOpen(true)}>
+                  Shortcuts
+                </Button>
+              </div>
             </form>
           </Card>
+
+          {/* Shortcuts Modal */}
+          <Modal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="Co-worker Shortcuts" maxWidth={520}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {Object.entries(SHORTCUTS).map(([grp, list]) => (
+                <div key={grp}>
+                  <div style={{ ...typography.labelSmall, color: 'var(--type-60)', marginBottom: 8 }}>{grp}</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {list.map((sc) => (
+                      <Button
+                        key={sc}
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          sendPrompt(sc);
+                          setShortcutsOpen(false);
+                        }}
+                      >
+                        {sc}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Modal>
+
+          {/* Add Context Modal */}
+          <Modal open={contextOpen} onClose={() => setContextOpen(false)} title="Add context" maxWidth={460}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {[...projects.map((p) => `Project: ${p.name}`), ...clients.map((c) => `Client: ${c.name}`)].map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => {
+                    setAttachedContext((p) => (p.includes(item) ? p : [...p, item]));
+                    setContextOpen(false);
+                  }}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: radius.xs,
+                    border: 'none',
+                    backgroundColor: 'var(--surface-tint)',
+                    color: 'var(--type)',
+                    textAlign: 'left',
+                    fontSize: 13,
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </Modal>
         </>
       )}
     </div>
