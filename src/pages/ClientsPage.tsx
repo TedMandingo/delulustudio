@@ -82,6 +82,10 @@ export const ClientsPage: React.FC = () => {
   const [researchFocus, setResearchFocus] = useState(
     'What the business does, its services and customers, its industry and main competitors.'
   );
+  const [meetingSort, setMeetingSort] = useState<{ key: 'title' | 'project' | 'status' | 'date'; asc: boolean }>({
+    key: 'date',
+    asc: true,
+  });
 
   const activeClients = useMemo(() => {
     const base = clients.filter((c) => !c.archived);
@@ -1779,30 +1783,141 @@ export const ClientsPage: React.FC = () => {
         )}
 
         {/* Tab 5: Meetings */}
-        {detailTab === 'Meetings' && (
-          <Card padding={12}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <span style={{ ...typography.labelSmall }}>Meetings</span>
-              <Button size="sm" variant="secondary" onClick={() => navigate('/meetings')}>
-                Plan a meeting
-              </Button>
-            </div>
-            {clientMeetings.length === 0 ? (
-              <p style={{ ...typography.caption, margin: 0 }}>No meetings scheduled for this client.</p>
-            ) : (
-              clientMeetings.map((m) => (
-                <div
-                  key={m.id}
-                  onClick={() => navigate(`/meetings/${m.id}/agenda`)}
-                  style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', borderRadius: radius.xs, backgroundColor: 'var(--surface-tint)', cursor: 'pointer', marginBottom: 6 }}
+        {detailTab === 'Meetings' && (() => {
+          const sortedMeetings = [...clientMeetings].sort((a, b) => {
+            const dir = meetingSort.asc ? 1 : -1;
+            if (meetingSort.key === 'title') return a.title.localeCompare(b.title) * dir;
+            if (meetingSort.key === 'status') {
+              const sa = a.status ?? (a.agenda.length > 0 ? 'Ready' : 'Needs Agenda');
+              const sb = b.status ?? (b.agenda.length > 0 ? 'Ready' : 'Needs Agenda');
+              return sa.localeCompare(sb) * dir;
+            }
+            if (meetingSort.key === 'project') {
+              const pa = projects.find((p) => p.id === a.projectId)?.name ?? '';
+              const pb = projects.find((p) => p.id === b.projectId)?.name ?? '';
+              return pa.localeCompare(pb) * dir;
+            }
+            return `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) * dir;
+          });
+
+          const toggleSort = (key: 'title' | 'project' | 'status' | 'date') => {
+            setMeetingSort((prev) => ({ key, asc: prev.key === key ? !prev.asc : true }));
+          };
+
+          const colHeaderStyle: React.CSSProperties = {
+            fontSize: 10.5,
+            fontWeight: 600,
+            letterSpacing: '0.05em',
+            color: '#6B7280',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+            userSelect: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            border: 'none',
+            background: 'transparent',
+            padding: 0,
+          };
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={() => navigate('/meetings')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '8px 14px',
+                    borderRadius: 9,
+                    border: 'none',
+                    backgroundColor: '#111827',
+                    color: '#FFFFFF',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
                 >
-                  <span style={{ ...typography.bodyMedium }}>{m.title}</span>
-                  <span style={{ ...typography.monoXs, color: 'var(--type-60)' }}>{m.date} · {m.time}</span>
+                  <Icon name="Plus" size={13} color="#FFFFFF" />
+                  Plan a meeting
+                </button>
+              </div>
+
+              {/* Table Header */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '2fr 1.2fr 0.8fr 1fr',
+                  gap: 12,
+                  padding: '8px 12px',
+                  alignItems: 'center',
+                }}
+              >
+                <button type="button" style={colHeaderStyle} onClick={() => toggleSort('title')}>
+                  MEETING <span style={{ fontSize: 10 }}>↕</span>
+                </button>
+                <button type="button" style={colHeaderStyle} onClick={() => toggleSort('project')}>
+                  PROJECT <span style={{ fontSize: 10 }}>↕</span>
+                </button>
+                <button type="button" style={colHeaderStyle} onClick={() => toggleSort('status')}>
+                  STATUS <span style={{ fontSize: 10 }}>↕</span>
+                </button>
+                <button type="button" style={colHeaderStyle} onClick={() => toggleSort('date')}>
+                  MEETING DATE/TIME <span style={{ fontSize: 10 }}>↕</span>
+                </button>
+              </div>
+
+              {sortedMeetings.length === 0 ? (
+                <div style={{ padding: '24px 12px', fontSize: 13, color: '#6B7280' }}>
+                  No meetings scheduled for this client.
                 </div>
-              ))
-            )}
-          </Card>
-        )}
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {sortedMeetings.map((m) => {
+                    const proj = projects.find((p) => p.id === m.projectId);
+                    const statusLabel = m.status ?? (m.agenda.length > 0 ? 'Ready' : 'Needs Agenda');
+                    const statusTone =
+                      statusLabel === 'Ready' || statusLabel === 'Completed'
+                        ? 'blue'
+                        : statusLabel === 'Needs Agenda'
+                          ? 'orange'
+                          : 'neutral';
+                    return (
+                      <div
+                        key={m.id}
+                        onClick={() => navigate(`/meetings/${m.id}/agenda`)}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '2fr 1.2fr 0.8fr 1fr',
+                          gap: 12,
+                          padding: '12px 12px',
+                          alignItems: 'center',
+                          borderRadius: 10,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
+                          {m.title}
+                        </div>
+                        <div style={{ fontSize: 12.5, color: '#6B7280' }}>
+                          {proj?.name ?? ''}
+                        </div>
+                        <div>
+                          <Badge tone={statusTone}>{statusLabel}</Badge>
+                        </div>
+                        <div style={{ fontSize: 12.5, color: '#4B5563' }}>
+                          {m.date}, {m.time}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Tab 6: Comms */}
         {detailTab === 'Comms' && (

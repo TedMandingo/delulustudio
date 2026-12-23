@@ -265,6 +265,8 @@ export interface Meeting {
   id: string;
   title: string;
   clientId: string;
+  projectId?: string;
+  status?: 'Ready' | 'Needs Agenda' | 'Completed';
   date: string;
   time: string;
   agenda: string[];
