@@ -45,6 +45,8 @@ export const ClientsPage: React.FC = () => {
   const updateClient = useAppStore((s) => s.updateClient);
   const archiveClient = useAppStore((s) => s.archiveClient);
   const addResearchReport = useAppStore((s) => s.addResearchReport);
+  const createPortalForProject = useAppStore((s) => s.createPortalForProject);
+  const updatePortal = useAppStore((s) => s.updatePortal);
   const addToast = useAppStore((s) => s.addToast);
 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -87,6 +89,7 @@ export const ClientsPage: React.FC = () => {
     asc: true,
   });
   const [commsBannerDismissed, setCommsBannerDismissed] = useState(false);
+  const [portalBannerDismissed, setPortalBannerDismissed] = useState(false);
 
   const activeClients = useMemo(() => {
     const base = clients.filter((c) => !c.archived);
@@ -2079,26 +2082,185 @@ export const ClientsPage: React.FC = () => {
 
         {/* Tab 7: Portal */}
         {detailTab === 'Portal' && (
-          <Card>
-            <h3 style={{ ...typography.h4, margin: '0 0 8px' }}>Client portal</h3>
-            {clientPortal ? (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ ...typography.bodySmall, color: 'var(--type-60)' }}>
-                  Portal is active at /client-portal/{clientPortal.slug}
-                </span>
-                <Button size="sm" onClick={() => navigate(`/client-portal/${clientPortal.slug}`)}>
-                  Open portal
-                </Button>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ ...typography.bodySmall, color: 'var(--type-60)' }}>Portal is off</span>
-                <Button size="sm" onClick={() => navigate('/portal-home')}>
-                  Turn on portal
-                </Button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {!portalBannerDismissed && (
+              <div
+                style={{
+                  position: 'relative',
+                  borderRadius: 12,
+                  border: '1px solid #ECECEF',
+                  backgroundColor: 'rgba(255, 255, 255, 0.72)',
+                  padding: '18px 22px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 20,
+                  overflow: 'hidden',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 520 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Icon name="AlertCircle" size={14} color="#4B5563" />
+                    <span style={{ fontSize: 13.5, fontWeight: 600, color: '#111827' }}>Client portal</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#4B5563', paddingLeft: 22 }}>
+                    A private page for this client that you share by link.
+                  </div>
+                  <ul style={{ margin: '2px 0 0', paddingLeft: 38, fontSize: 12, lineHeight: '18px', color: '#4B5563' }}>
+                    <li>Switch on the projects they should see.</li>
+                    <li>Invite people by email so they can reply and approve work.</li>
+                  </ul>
+                </div>
+
+                {/* Right mini portal card illustration */}
+                <div
+                  style={{
+                    position: 'relative',
+                    width: 148,
+                    height: 82,
+                    borderRadius: 10,
+                    border: '1px solid #E5E7EB',
+                    backgroundColor: '#FFFFFF',
+                    boxShadow: shadow.subtle,
+                    padding: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    flexShrink: 0,
+                    marginRight: 20,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <span style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: '#D1D5DB' }} />
+                    <span style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: '#D1D5DB' }} />
+                    <span style={{ width: 5, height: 5, borderRadius: radius.pill, backgroundColor: '#D1D5DB' }} />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: '#E5E7EB' }} />
+                      <span style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: '#2563EB' }} />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: '#E5E7EB' }} />
+                      <span style={{ width: '55%', height: 6, borderRadius: 3, backgroundColor: '#93C5FD' }} />
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Dismiss client portal info"
+                  onClick={() => setPortalBannerDismissed(true)}
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    right: 10,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 6,
+                    border: 'none',
+                    background: 'transparent',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Icon name="X" size={13} color="#6B7280" />
+                </button>
               </div>
             )}
-          </Card>
+
+            {/* Bottom Portal Status Bar */}
+            <div
+              style={{
+                borderRadius: 12,
+                border: '1px solid #ECECEF',
+                backgroundColor: '#FFFFFF',
+                padding: '14px 18px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12,
+              }}
+            >
+              {clientPortal && clientPortal.status === 'Live' ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <span style={{ width: 7, height: 7, borderRadius: radius.pill, backgroundColor: '#16A34A' }} />
+                    <span style={{ fontSize: 13.5, fontWeight: 600, color: '#111827' }}>Portal is on</span>
+                    <span style={{ fontSize: 12.5, color: '#6B7280' }}>
+                      Active at /client-portal/{clientPortal.slug}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        updatePortal(clientPortal.id, { status: 'Not set up' });
+                        addToast('Portal turned off', 'neutral');
+                      }}
+                    >
+                      Turn off
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/client-portal/${clientPortal.slug}`)}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 9,
+                        border: 'none',
+                        backgroundColor: '#111827',
+                        color: '#FFFFFF',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Open portal
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <span style={{ width: 7, height: 7, borderRadius: radius.pill, backgroundColor: '#9CA3AF' }} />
+                    <span style={{ fontSize: 13.5, fontWeight: 600, color: '#111827' }}>Portal is off</span>
+                    <span style={{ fontSize: 12.5, color: '#6B7280' }}>
+                      Turn it on to give {selectedClient.name} one private link to the projects you choose.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (clientPortal) {
+                        updatePortal(clientPortal.id, { status: 'Live' });
+                        addToast('Client portal turned on', 'success');
+                      } else if (clientProjects[0]) {
+                        createPortalForProject(clientProjects[0].id);
+                      } else {
+                        navigate('/portal-home');
+                      }
+                    }}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: 9,
+                      border: 'none',
+                      backgroundColor: '#111827',
+                      color: '#FFFFFF',
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Turn on portal
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         )}
 
         {/* Tab 8: Activity */}
