@@ -52,6 +52,13 @@ export interface Client {
   brandColors?: string[];
   brandHeadingsFont?: string;
   brandBodyFont?: string;
+  brandHeadingsSpecimen?: string;
+  brandBodySpecimen?: string;
+  brandTypographyNotes?: string;
+  brandMarks?: { mark?: string; primary?: string; secondary?: string };
+  brandAssets?: string[];
+  brandDos?: string[];
+  brandDonts?: string[];
   brandTone?: string;
   brandPersonality?: [number, number, number, number, number];
 }

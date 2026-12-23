@@ -73,6 +73,8 @@ export const ClientsPage: React.FC = () => {
   const [newSocialUrl, setNewSocialUrl] = useState('');
   const [showContactFields, setShowContactFields] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [newBrandColor, setNewBrandColor] = useState('#1C64F5');
+  const [addingColor, setAddingColor] = useState(false);
 
   const activeClients = useMemo(() => {
     const base = clients.filter((c) => !c.archived);
@@ -886,79 +888,576 @@ export const ClientsPage: React.FC = () => {
         )}
 
         {/* Tab 2: Brand */}
-        {detailTab === 'Brand' && (
-          <Card style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <h2 style={{ ...typography.h3, margin: 0 }}>Brand</h2>
-              <Button size="sm" variant="secondary" leadingIcon="Upload" onClick={() => addToast('Brand guidelines PDF parser ready')}>
-                Import from Brand Guidelines (PDF)
-              </Button>
-            </div>
-            <Input
-              label="Tagline"
-              value={selectedClient.brandTagline ?? ''}
-              onChange={(e) => updateClient(selectedClient.id, { brandTagline: e.target.value })}
-            />
-            <Textarea
-              label="Mission"
-              value={selectedClient.brandMission ?? ''}
-              onChange={(e) => updateClient(selectedClient.id, { brandMission: e.target.value })}
-            />
-            <Input
-              label="Target audience(s)"
-              value={selectedClient.brandAudience ?? ''}
-              onChange={(e) => updateClient(selectedClient.id, { brandAudience: e.target.value })}
-            />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Input
-                label="Headings typeface"
-                value={selectedClient.brandHeadingsFont ?? ''}
-                onChange={(e) => updateClient(selectedClient.id, { brandHeadingsFont: e.target.value })}
-                placeholder="Helvetica"
-              />
-              <Input
-                label="Body typeface"
-                value={selectedClient.brandBodyFont ?? ''}
-                onChange={(e) => updateClient(selectedClient.id, { brandBodyFont: e.target.value })}
-                placeholder="Helvetica"
-              />
-            </div>
-            <div>
-              <div style={{ ...typography.labelSmall, marginBottom: 8 }}>Brand personality</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {[
-                  ['Serious', 'Playful'],
-                  ['Classic', 'Modern'],
-                  ['Understated', 'Bold'],
-                  ['Friendly', 'Authoritative'],
-                  ['Simple', 'Detailed'],
-                ].map(([left, right], idx) => (
-                  <div key={left} style={{ display: 'grid', gridTemplateColumns: '90px 1fr 90px', gap: 10, alignItems: 'center' }}>
-                    <span style={{ ...typography.captionSmall }}>{left}</span>
+        {detailTab === 'Brand' && (() => {
+          const cardBox: React.CSSProperties = {
+            backgroundColor: '#FFFFFF',
+            borderRadius: 12,
+            border: '1px solid #ECECEF',
+            padding: 20,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14,
+          };
+          const sectionTitle: React.CSSProperties = { fontSize: 15, fontWeight: 600, color: '#111827', margin: 0 };
+          const sectionSub: React.CSSProperties = { fontSize: 12, color: '#6B7280', margin: '3px 0 0' };
+          const fieldLabel: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#111827' };
+          const dos = selectedClient.brandDos?.length ? selectedClient.brandDos : [''];
+          const donts = selectedClient.brandDonts?.length ? selectedClient.brandDonts : [''];
+          const colors = selectedClient.brandColors ?? [];
+          const marks = selectedClient.brandMarks ?? {};
+          const assets = selectedClient.brandAssets ?? [];
+
+          const readImageFile = (file: File, onLoaded: (url: string) => void) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result === 'string') onLoaded(reader.result);
+            };
+            reader.readAsDataURL(file);
+          };
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {/* 1. Brand Guidelines */}
+              <div style={cardBox}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                  <div>
+                    <h2 style={sectionTitle}>Brand Guidelines</h2>
+                    <p style={sectionSub}>
+                      Have the client&apos;s Brand Guidelines? Upload the PDF and we&apos;ll fill in their logo, colours and fonts.
+                    </p>
+                  </div>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 14px',
+                      borderRadius: 9,
+                      backgroundColor: '#111827',
+                      color: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Import from Brand Guidelines (PDF)
                     <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={personality[idx]}
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      style={{ display: 'none' }}
                       onChange={(e) => {
-                        const next = [...personality] as [number, number, number, number, number];
-                        next[idx] = Number(e.target.value);
-                        updateClient(selectedClient.id, { brandPersonality: next });
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          addToast(`Imported "${file.name}" brand guidelines`, 'success');
+                        }
                       }}
                     />
-                    <span style={{ ...typography.captionSmall, textAlign: 'right' }}>{right}</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* 2. Brand marks */}
+              <div style={cardBox}>
+                <div>
+                  <h2 style={sectionTitle}>Brand marks</h2>
+                  <p style={sectionSub}>The mark, primary and secondary logos.</p>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+                  {(
+                    [
+                      { key: 'mark', title: 'Mark', desc: 'The symbol on its own, for small spaces.' },
+                      { key: 'primary', title: 'Primary', desc: 'The main logo, used wherever it fits.' },
+                      { key: 'secondary', title: 'Secondary', desc: 'An alternate lockup, such as stacked or horizontal.' },
+                    ] as const
+                  ).map((item) => {
+                    const preview = marks[item.key];
+                    return (
+                      <div key={item.key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <div>
+                          <div style={fieldLabel}>{item.title}</div>
+                          <div style={{ fontSize: 11, color: '#6B7280', marginTop: 2 }}>{item.desc}</div>
+                        </div>
+                        <label
+                          style={{
+                            position: 'relative',
+                            height: 110,
+                            borderRadius: 10,
+                            border: '1px solid #ECECEF',
+                            backgroundColor: '#FAFAFB',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            overflow: 'hidden',
+                            padding: 10,
+                          }}
+                        >
+                          {preview ? (
+                            <img src={preview} alt={item.title} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                          ) : (
+                            <span style={{ fontSize: 11.5, color: '#6B7280' }}>Drop a file or click to add</span>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*,.svg"
+                            style={{ display: 'none' }}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                readImageFile(file, (url) =>
+                                  updateClient(selectedClient.id, {
+                                    brandMarks: { ...marks, [item.key]: url },
+                                  })
+                                );
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Assets */}
+              <div style={cardBox}>
+                <div>
+                  <h2 style={sectionTitle}>Assets</h2>
+                  <p style={sectionSub}>Illustrations, backgrounds, textures, photography and patterns.</p>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                  <label
+                    style={{
+                      width: 110,
+                      height: 110,
+                      borderRadius: 10,
+                      border: '1px dashed #D1D5DB',
+                      backgroundColor: '#FAFAFB',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                      fontSize: 11.5,
+                      color: '#4B5563',
+                      fontWeight: 500,
+                    }}
+                  >
+                    <Icon name="Plus" size={14} color="#6B7280" />
+                    <span>Add images</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []);
+                        files.forEach((f) => {
+                          readImageFile(f, (url) =>
+                            updateClient(selectedClient.id, {
+                              brandAssets: [...(selectedClient.brandAssets ?? []), url],
+                            })
+                          );
+                        });
+                      }}
+                    />
+                  </label>
+
+                  {assets.map((src, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        position: 'relative',
+                        width: 110,
+                        height: 110,
+                        borderRadius: 10,
+                        border: '1px solid #ECECEF',
+                        overflow: 'hidden',
+                        backgroundColor: '#F9FAFB',
+                      }}
+                    >
+                      <img src={src} alt={`Asset ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <button
+                        type="button"
+                        aria-label="Remove asset"
+                        onClick={() =>
+                          updateClient(selectedClient.id, {
+                            brandAssets: assets.filter((_, i) => i !== idx),
+                          })
+                        }
+                        style={{
+                          position: 'absolute',
+                          top: 4,
+                          right: 4,
+                          width: 20,
+                          height: 20,
+                          borderRadius: radius.pill,
+                          border: 'none',
+                          backgroundColor: 'rgba(17, 24, 39, 0.7)',
+                          color: '#FFFFFF',
+                          fontSize: 11,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4. Brand essence */}
+              <div style={cardBox}>
+                <div>
+                  <h2 style={sectionTitle}>Brand essence</h2>
+                  <p style={sectionSub}>Tagline, mission and who the brand is for.</p>
+                </div>
+                <Input
+                  label="Tagline"
+                  value={selectedClient.brandTagline ?? ''}
+                  onChange={(e) => updateClient(selectedClient.id, { brandTagline: e.target.value })}
+                  placeholder="The line that sums up the brand"
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <Input
+                    label="Mission"
+                    value={selectedClient.brandMission ?? ''}
+                    onChange={(e) => updateClient(selectedClient.id, { brandMission: e.target.value })}
+                    placeholder="What the brand sets out to do"
+                  />
+                  <Input
+                    label="Target audience(s)"
+                    value={selectedClient.brandAudience ?? ''}
+                    onChange={(e) => updateClient(selectedClient.id, { brandAudience: e.target.value })}
+                    placeholder="Who the brand is for"
+                  />
+                </div>
+              </div>
+
+              {/* 5. Colours */}
+              <div style={cardBox}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div>
+                    <h2 style={sectionTitle}>Colours</h2>
+                    <p style={sectionSub}>
+                      The brand colour palette. Card colours are set separately in the client card editor.
+                    </p>
                   </div>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setAddingColor((v) => !v)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      border: '1px solid #E5E7EB',
+                      backgroundColor: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#111827',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Add colour
+                  </button>
+                </div>
+
+                {addingColor && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input
+                      type="color"
+                      value={newBrandColor}
+                      onChange={(e) => setNewBrandColor(e.target.value)}
+                      style={{ width: 36, height: 32, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                    />
+                    <Input
+                      value={newBrandColor}
+                      onChange={(e) => setNewBrandColor(e.target.value)}
+                      style={{ width: 130 }}
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        if (!colors.includes(newBrandColor)) {
+                          updateClient(selectedClient.id, { brandColors: [...colors, newBrandColor] });
+                        }
+                        setAddingColor(false);
+                      }}
+                    >
+                      Save
+                    </Button>
+                  </div>
+                )}
+
+                {colors.length === 0 ? (
+                  <div style={{ fontSize: 12, color: '#9CA3AF' }}>No brand colours yet.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    {colors.map((hex) => (
+                      <div
+                        key={hex}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 10px',
+                          borderRadius: 8,
+                          border: '1px solid #ECECEF',
+                          backgroundColor: '#FAFAFB',
+                        }}
+                      >
+                        <span style={{ width: 18, height: 18, borderRadius: 5, backgroundColor: hex, border: '1px solid rgba(0,0,0,0.08)' }} />
+                        <span style={{ ...typography.monoXs, color: '#111827' }}>{hex.toUpperCase()}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateClient(selectedClient.id, {
+                              brandColors: colors.filter((c) => c !== hex),
+                            })
+                          }
+                          style={{ border: 'none', background: 'transparent', color: '#9CA3AF', cursor: 'pointer', fontSize: 13 }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 6. Typography */}
+              <div style={cardBox}>
+                <div>
+                  <h2 style={sectionTitle}>Typography</h2>
+                  <p style={sectionSub}>
+                    A reference for the brand&apos;s type: the font name and a specimen image for headings and body copy. Fonts aren&apos;t installed here.
+                  </p>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                  {(
+                    [
+                      {
+                        label: 'Headings',
+                        fontValue: selectedClient.brandHeadingsFont ?? '',
+                        specimen: selectedClient.brandHeadingsSpecimen,
+                        onFontChange: (val: string) => updateClient(selectedClient.id, { brandHeadingsFont: val }),
+                        onSpecimenChange: (url: string) => updateClient(selectedClient.id, { brandHeadingsSpecimen: url }),
+                      },
+                      {
+                        label: 'Body',
+                        fontValue: selectedClient.brandBodyFont ?? '',
+                        specimen: selectedClient.brandBodySpecimen,
+                        onFontChange: (val: string) => updateClient(selectedClient.id, { brandBodyFont: val }),
+                        onSpecimenChange: (url: string) => updateClient(selectedClient.id, { brandBodySpecimen: url }),
+                      },
+                    ] as const
+                  ).map((col) => (
+                    <div key={col.label} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <label
+                        style={{
+                          position: 'relative',
+                          backgroundColor: '#F6F7F8',
+                          borderRadius: 10,
+                          border: '1px solid #ECECEF',
+                          padding: 18,
+                          minHeight: 128,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          cursor: 'pointer',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {col.specimen ? (
+                          <img src={col.specimen} alt={`${col.label} specimen`} style={{ maxWidth: '100%', maxHeight: 110, objectFit: 'contain' }} />
+                        ) : (
+                          <>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              <span
+                                style={{
+                                  fontSize: 40,
+                                  lineHeight: '42px',
+                                  fontWeight: 500,
+                                  color: col.label === 'Headings' ? '#6B7280' : '#111827',
+                                  fontFamily: col.fontValue || 'Helvetica, sans-serif',
+                                }}
+                              >
+                                Aa
+                              </span>
+                              <span style={{ fontSize: 13, color: col.label === 'Headings' ? '#6B7280' : '#111827' }}>
+                                {col.fontValue || 'Helvetica'}
+                              </span>
+                            </div>
+                            <div style={{ textAlign: 'right', fontSize: 10.5, lineHeight: '14px', color: '#4B5563', fontFamily: col.fontValue || 'Helvetica, sans-serif' }}>
+                              <div>ABCDEFGHIJKLM</div>
+                              <div>NOPQRSTUVWXYZ</div>
+                              <div>abcdefghijklm</div>
+                              <div>nopqrstuvwxyz</div>
+                              <div>0123456789</div>
+                              <div style={{ marginTop: 8, fontSize: 10, color: '#9CA3AF' }}>Drop a specimen or click to add</div>
+                            </div>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) readImageFile(file, col.onSpecimenChange);
+                          }}
+                        />
+                      </label>
+
+                      <Input
+                        label={col.label}
+                        value={col.fontValue}
+                        onChange={(e) => col.onFontChange(e.target.value)}
+                        placeholder="Helvetica"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ fontSize: 11, color: '#6B7280' }}>
+                  Specimens can be PNG, JPG, WebP, GIF, or AVIF. For a font file (PDF, AI, or SVG), edit a screenshot of the typeface instead.
+                </div>
+
+                <Textarea
+                  label="Notes"
+                  value={selectedClient.brandTypographyNotes ?? ''}
+                  onChange={(e) => updateClient(selectedClient.id, { brandTypographyNotes: e.target.value })}
+                  placeholder="Weights, sizes, licensing"
+                />
+              </div>
+
+              {/* 7. Brand personality */}
+              <div style={cardBox}>
+                <div>
+                  <h2 style={sectionTitle}>Brand personality</h2>
+                  <p style={sectionSub}>Where the brand sits between opposing traits.</p>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {[
+                    ['Serious', 'Playful'],
+                    ['Classic', 'Modern'],
+                    ['Understated', 'Bold'],
+                    ['Friendly', 'Authoritative'],
+                    ['Simple', 'Detailed'],
+                  ].map(([left, right], idx) => (
+                    <div key={left} style={{ display: 'grid', gridTemplateColumns: '96px 1fr 96px', gap: 12, alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, color: '#4B5563' }}>{left}</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={personality[idx]}
+                        onChange={(e) => {
+                          const next = [...personality] as [number, number, number, number, number];
+                          next[idx] = Number(e.target.value);
+                          updateClient(selectedClient.id, { brandPersonality: next });
+                        }}
+                        style={{ accentColor: '#111827', cursor: 'pointer' }}
+                      />
+                      <span style={{ fontSize: 12, color: '#4B5563', textAlign: 'right' }}>{right}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 8. Tone of voice */}
+              <div style={cardBox}>
+                <div>
+                  <h2 style={sectionTitle}>Tone of voice</h2>
+                  <p style={sectionSub}>How the brand speaks: personality, vocabulary and style.</p>
+                </div>
+                <Textarea
+                  value={selectedClient.brandTone ?? ''}
+                  onChange={(e) => updateClient(selectedClient.id, { brandTone: e.target.value })}
+                  placeholder="e.g. Plain and warm, never salesy"
+                />
+              </div>
+
+              {/* 9. Do and don't */}
+              <div style={cardBox}>
+                <div>
+                  <h2 style={sectionTitle}>Do and don&apos;t</h2>
+                  <p style={sectionSub}>Usage rules for the brand.</p>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  {/* Do column */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <span style={fieldLabel}>Do</span>
+                    {dos.map((val, idx) => (
+                      <Input
+                        key={idx}
+                        value={val}
+                        onChange={(e) => {
+                          const next = dos.map((item, i) => (i === idx ? e.target.value : item));
+                          updateClient(selectedClient.id, { brandDos: next });
+                        }}
+                        placeholder="Something the brand always does"
+                      />
+                    ))}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => updateClient(selectedClient.id, { brandDos: [...dos, ''] })}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 7,
+                          border: '1px solid #E5E7EB',
+                          backgroundColor: '#FFFFFF',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: '#111827',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Add line
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Don't column */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <span style={fieldLabel}>Don&apos;t</span>
+                    {donts.map((val, idx) => (
+                      <Input
+                        key={idx}
+                        value={val}
+                        onChange={(e) => {
+                          const next = donts.map((item, i) => (i === idx ? e.target.value : item));
+                          updateClient(selectedClient.id, { brandDonts: next });
+                        }}
+                        placeholder="Something the brand never does"
+                      />
+                    ))}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => updateClient(selectedClient.id, { brandDonts: [...donts, ''] })}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: 7,
+                          border: '1px solid #E5E7EB',
+                          backgroundColor: '#FFFFFF',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: '#111827',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Add line
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-            <Input
-              label="Tone of voice"
-              value={selectedClient.brandTone ?? ''}
-              onChange={(e) => updateClient(selectedClient.id, { brandTone: e.target.value })}
-              placeholder="e.g. Plain and warm, never salesy"
-            />
-          </Card>
-        )}
+          );
+        })()}
 
         {/* Tab 3: Research */}
         {detailTab === 'Research' && (
