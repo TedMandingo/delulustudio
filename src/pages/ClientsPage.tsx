@@ -86,6 +86,7 @@ export const ClientsPage: React.FC = () => {
     key: 'date',
     asc: true,
   });
+  const [commsBannerDismissed, setCommsBannerDismissed] = useState(false);
 
   const activeClients = useMemo(() => {
     const base = clients.filter((c) => !c.archived);
@@ -1921,21 +1922,159 @@ export const ClientsPage: React.FC = () => {
 
         {/* Tab 6: Comms */}
         {detailTab === 'Comms' && (
-          <Card>
-            <h3 style={{ ...typography.h4, margin: '0 0 8px' }}>Client comms</h3>
-            {clientComms.length === 0 ? (
-              <p style={{ ...typography.bodySmall, color: 'var(--type-60)', margin: 0 }}>
-                No conversations yet. Each project gets its own conversation.
-              </p>
-            ) : (
-              clientComms.map((u) => (
-                <div key={u.id} style={{ padding: 12, borderRadius: radius.xs, backgroundColor: 'var(--surface-tint)', marginBottom: 8 }}>
-                  <div style={{ ...typography.bodyMedium, fontWeight: 600 }}>{u.subject}</div>
-                  <div style={{ ...typography.bodySmall, color: 'var(--type-60)', marginTop: 4 }}>{u.body}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {!commsBannerDismissed && (
+              <div
+                style={{
+                  position: 'relative',
+                  borderRadius: 12,
+                  border: '1px solid #ECECEF',
+                  backgroundColor: 'rgba(255, 255, 255, 0.72)',
+                  padding: '18px 22px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 20,
+                  overflow: 'hidden',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 520 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Icon name="AlertCircle" size={14} color="#4B5563" />
+                    <span style={{ fontSize: 13.5, fontWeight: 600, color: '#111827' }}>Client comms</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#4B5563', paddingLeft: 22 }}>
+                    Message this client about each project. They read and reply in their portal.
+                  </div>
+                  <ul style={{ margin: '2px 0 0', paddingLeft: 38, fontSize: 12, lineHeight: '18px', color: '#4B5563' }}>
+                    <li>Pick a project to open its conversation.</li>
+                    <li>Only people you invite to the portal can see these messages.</li>
+                  </ul>
                 </div>
-              ))
+
+                {/* Right mini chat card illustration */}
+                <div
+                  style={{
+                    position: 'relative',
+                    width: 148,
+                    height: 82,
+                    borderRadius: 10,
+                    border: '1px solid #E5E7EB',
+                    backgroundColor: '#FFFFFF',
+                    boxShadow: shadow.subtle,
+                    padding: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    flexShrink: 0,
+                    marginRight: 20,
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <div style={{ width: '58%', height: 8, borderRadius: 4, backgroundColor: '#E5E7EB' }} />
+                    <div style={{ alignSelf: 'flex-end', width: '64%', height: 14, borderRadius: 6, backgroundColor: '#2563EB' }} />
+                    <div style={{ width: '44%', height: 8, borderRadius: 4, backgroundColor: '#F3F4F6' }} />
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      borderTop: '1px solid #F3F4F6',
+                      paddingTop: 5,
+                    }}
+                  >
+                    <span style={{ width: '65%', height: 6, borderRadius: 3, backgroundColor: '#F3F4F6' }} />
+                    <span style={{ width: 8, height: 8, borderRadius: radius.pill, backgroundColor: '#2563EB' }} />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Dismiss client comms info"
+                  onClick={() => setCommsBannerDismissed(true)}
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    right: 10,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 6,
+                    border: 'none',
+                    background: 'transparent',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Icon name="X" size={13} color="#6B7280" />
+                </button>
+              </div>
             )}
-          </Card>
+
+            {clientProjects.length === 0 && clientComms.length === 0 ? (
+              <div
+                style={{
+                  padding: '56px 24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  textAlign: 'center',
+                  gap: 6,
+                }}
+              >
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>
+                  No conversations yet
+                </div>
+                <div style={{ fontSize: 12.5, lineHeight: '18px', color: '#4B5563', maxWidth: 380 }}>
+                  Each project gets its own conversation. Add a project for {selectedClient.name} to start one.
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {clientProjects.map((proj) => (
+                  <div
+                    key={proj.id}
+                    onClick={() => navigate(`/projects/${proj.id}`)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '12px 16px',
+                      borderRadius: 10,
+                      border: '1px solid #ECECEF',
+                      backgroundColor: '#FFFFFF',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, color: '#111827' }}>{proj.name}</div>
+                      <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
+                        Open project conversation in portal
+                      </div>
+                    </div>
+                    <Icon name="ChevronRight" size={14} color="#9CA3AF" />
+                  </div>
+                ))}
+                {clientComms.map((u) => (
+                  <div
+                    key={u.id}
+                    style={{
+                      padding: '12px 16px',
+                      borderRadius: 10,
+                      border: '1px solid #ECECEF',
+                      backgroundColor: '#FFFFFF',
+                    }}
+                  >
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: '#111827' }}>{u.subject}</div>
+                    <div style={{ fontSize: 12.5, color: '#4B5563', marginTop: 4 }}>{u.body}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Tab 7: Portal */}
