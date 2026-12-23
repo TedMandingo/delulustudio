@@ -40,6 +40,7 @@ export const ClientsPage: React.FC = () => {
   const researchReports = useAppStore((s) => s.researchReports);
   const clientUpdates = useAppStore((s) => s.clientUpdates);
   const clientPortals = useAppStore((s) => s.clientPortals);
+  const userName = useAppStore((s) => s.userName);
 
   const addClient = useAppStore((s) => s.addClient);
   const updateClient = useAppStore((s) => s.updateClient);
@@ -2264,14 +2265,87 @@ export const ClientsPage: React.FC = () => {
         )}
 
         {/* Tab 8: Activity */}
-        {detailTab === 'Activity' && (
-          <Card>
-            <h3 style={{ ...typography.h4, margin: '0 0 10px' }}>Activity</h3>
-            <div style={{ ...typography.bodySmall, color: 'var(--type-60)' }}>
-              Client created · {selectedClient.addedAt}
+        {detailTab === 'Activity' && (() => {
+          const items: { id: string; icon: Parameters<typeof Icon>[0]['name']; title: string; actor: string; date: string }[] = [
+            ...clientProjects.map((p) => ({
+              id: `proj-${p.id}`,
+              icon: 'FolderOpen' as const,
+              title: `Project "${p.name}" created`,
+              actor: `by ${userName || 'You'}`,
+              date: p.dueDate || selectedClient.addedAt,
+            })),
+            ...clientMeetings.map((m) => ({
+              id: `mtg-${m.id}`,
+              icon: 'MessageSquare' as const,
+              title: `Meeting "${m.title}" planned`,
+              actor: `by ${userName || 'You'}`,
+              date: m.date,
+            })),
+            ...clientResearch.map((r) => ({
+              id: `res-${r.id}`,
+              icon: 'BookOpen' as const,
+              title: `Research "${r.businessName}" started`,
+              actor: `by ${userName || 'You'}`,
+              date: r.createdAt || selectedClient.addedAt,
+            })),
+            {
+              id: `created-${selectedClient.id}`,
+              icon: 'User',
+              title: 'Client created',
+              actor: `by ${userName || 'You'}`,
+              date: selectedClient.addedAt,
+            },
+          ];
+
+          return (
+            <div
+              style={{
+                borderRadius: 12,
+                border: '1px solid #ECECEF',
+                backgroundColor: '#FFFFFF',
+                overflow: 'hidden',
+              }}
+            >
+              {items.map((ev, idx) => (
+                <div
+                  key={ev.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '14px 18px',
+                    borderBottom: idx < items.length - 1 ? '1px solid #F3F4F6' : 'none',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: radius.pill,
+                        backgroundColor: '#F3F4F6',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Icon name={ev.icon} size={13} color="#6B7280" />
+                    </span>
+                    <div style={{ fontSize: 13, color: '#111827' }}>
+                      <span style={{ fontWeight: 600 }}>{ev.title}</span>{' '}
+                      <span style={{ color: '#6B7280' }}>{ev.actor}</span>
+                    </div>
+                  </div>
+                  <span style={{ fontSize: 12, color: '#9CA3AF', whiteSpace: 'nowrap' }}>
+                    {ev.date}
+                  </span>
+                </div>
+              ))}
             </div>
-          </Card>
-        )}
+          );
+        })()}
 
         <ConfirmDialog
           open={Boolean(archiveConfirm)}
