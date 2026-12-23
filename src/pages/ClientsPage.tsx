@@ -75,6 +75,13 @@ export const ClientsPage: React.FC = () => {
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [newBrandColor, setNewBrandColor] = useState('#1C64F5');
   const [addingColor, setAddingColor] = useState(false);
+  const [newResearchOpen, setNewResearchOpen] = useState(false);
+  const [researchBizName, setResearchBizName] = useState('');
+  const [researchLinks, setResearchLinks] = useState<string[]>([]);
+  const [researchLinkInput, setResearchLinkInput] = useState('');
+  const [researchFocus, setResearchFocus] = useState(
+    'What the business does, its services and customers, its industry and main competitors.'
+  );
 
   const activeClients = useMemo(() => {
     const base = clients.filter((c) => !c.archived);
@@ -1460,33 +1467,288 @@ export const ClientsPage: React.FC = () => {
         })()}
 
         {/* Tab 3: Research */}
-        {detailTab === 'Research' && (
-          clientResearch.length === 0 ? (
-            <EmptyState
-              icon="BookOpen"
-              title={`No research on ${selectedClient.name} yet`}
-              description="Run a research report on their business, industry and competitors."
-              actionLabel="Start research"
-              onAction={() => {
-                const rep = addResearchReport(selectedClient.name, selectedClient.website);
-                navigate(`/research/${rep.id}`);
-              }}
-            />
-          ) : (
-            <Card>
-              {clientResearch.map((r) => (
+        {detailTab === 'Research' && (() => {
+          const openNewResearch = () => {
+            setResearchBizName(selectedClient.name);
+            setResearchLinks(
+              selectedClient.website?.trim()
+                ? [selectedClient.website.replace(/^https?:\/\//i, '')]
+                : []
+            );
+            setResearchLinkInput('');
+            setResearchFocus(
+              'What the business does, its services and customers, its industry and main competitors.'
+            );
+            setNewResearchOpen(true);
+          };
+
+          const allLinks = [
+            ...researchLinks,
+            ...(researchLinkInput.trim() ? [researchLinkInput.trim()] : []),
+          ];
+          const canContinue = Boolean(researchBizName.trim() && allLinks.length > 0);
+
+          return (
+            <>
+              {clientResearch.length === 0 ? (
                 <div
-                  key={r.id}
-                  onClick={() => navigate(`/research/${r.id}`)}
-                  style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', borderRadius: radius.xs, backgroundColor: 'var(--surface-tint)', cursor: 'pointer' }}
+                  style={{
+                    borderRadius: 12,
+                    border: '1px solid #ECECEF',
+                    backgroundColor: 'rgba(255, 255, 255, 0.4)',
+                    padding: '56px 24px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    gap: 8,
+                  }}
                 >
-                  <span style={{ ...typography.bodyMedium, fontWeight: 600 }}>{r.businessName}</span>
-                  <Badge tone="blue">{r.status}</Badge>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#111827' }}>
+                    No research on {selectedClient.name} yet
+                  </div>
+                  <div style={{ fontSize: 12.5, lineHeight: '18px', color: '#4B5563', maxWidth: 420 }}>
+                    Run a research report on their business, industry and competitors.
+                    <br />
+                    It takes a few minutes and runs in the background.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openNewResearch}
+                    style={{
+                      marginTop: 10,
+                      padding: '9px 18px',
+                      borderRadius: 9,
+                      border: 'none',
+                      backgroundColor: '#111827',
+                      color: '#FFFFFF',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Start research
+                  </button>
                 </div>
-              ))}
-            </Card>
-          )
-        )}
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <Button size="sm" leadingIcon="Plus" onClick={openNewResearch}>
+                      Start research
+                    </Button>
+                  </div>
+                  <Card>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {clientResearch.map((r) => (
+                        <div
+                          key={r.id}
+                          onClick={() => navigate(`/research/${r.id}`)}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '10px 12px',
+                            borderRadius: radius.xs,
+                            backgroundColor: 'var(--surface-tint)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span style={{ ...typography.bodyMedium, fontWeight: 600 }}>{r.businessName}</span>
+                          <Badge tone="blue">{r.status}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                </div>
+              )}
+
+              {/* New Research Modal */}
+              {newResearchOpen && (
+                <div
+                  onClick={() => setNewResearchOpen(false)}
+                  style={{
+                    position: 'fixed',
+                    inset: 0,
+                    backgroundColor: 'rgba(15, 23, 42, 0.35)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 70,
+                    padding: 16,
+                  }}
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      width: '100%',
+                      maxWidth: 660,
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 14,
+                      border: '1px solid #ECECEF',
+                      boxShadow: shadow.modal,
+                      padding: '24px 28px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 18,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                      <div>
+                        <h2 style={{ fontSize: 20, fontWeight: 700, color: '#111827', margin: 0 }}>
+                          New research
+                        </h2>
+                        <p style={{ fontSize: 13, color: '#4B5563', margin: '6px 0 2px' }}>
+                          Name the business and share a few links. We find the rest and run the research in the background.
+                        </p>
+                        <p style={{ fontSize: 12, color: '#6B7280', margin: 0 }}>
+                          A lead, an existing client or a client&apos;s competitor.
+                        </p>
+                      </div>
+                      <IconButton icon="X" label="Close" onClick={() => setNewResearchOpen(false)} />
+                    </div>
+
+                    {/* Business name * */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <label style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
+                        Business name <span style={{ color: '#EF4444' }}>*</span>
+                      </label>
+                      <Input
+                        value={researchBizName}
+                        onChange={(e) => setResearchBizName(e.target.value)}
+                        placeholder="Business name"
+                      />
+                    </div>
+
+                    {/* Business links * */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <label style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
+                        Business links <span style={{ color: '#EF4444' }}>*</span>
+                      </label>
+                      <div style={{ fontSize: 12, color: '#4B5563' }}>
+                        Their website, socials, LinkedIn, recent press - anywhere we can start digging.
+                      </div>
+
+                      {researchLinks.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                          {researchLinks.map((lnk, idx) => (
+                            <span
+                              key={idx}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '4px 10px',
+                                borderRadius: radius.pill,
+                                backgroundColor: '#F3F4F6',
+                                fontSize: 12,
+                                color: '#111827',
+                              }}
+                            >
+                              {lnk}
+                              <button
+                                type="button"
+                                onClick={() => setResearchLinks((prev) => prev.filter((_, i) => i !== idx))}
+                                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#6B7280', fontSize: 13 }}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div style={{ flex: 1 }}>
+                          <Input
+                            value={researchLinkInput}
+                            onChange={(e) => setResearchLinkInput(e.target.value)}
+                            placeholder="acmebakery.com"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && researchLinkInput.trim()) {
+                                e.preventDefault();
+                                setResearchLinks((prev) => [...prev, researchLinkInput.trim()]);
+                                setResearchLinkInput('');
+                              }
+                            }}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!researchLinkInput.trim()) return;
+                            setResearchLinks((prev) => [...prev, researchLinkInput.trim()]);
+                            setResearchLinkInput('');
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            padding: '8px 12px',
+                            border: 'none',
+                            background: 'transparent',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: researchLinkInput.trim() ? '#111827' : '#9CA3AF',
+                            cursor: researchLinkInput.trim() ? 'pointer' : 'default',
+                          }}
+                        >
+                          <Icon name="Plus" size={14} color={researchLinkInput.trim() ? '#111827' : '#9CA3AF'} />
+                          Add
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Research focus (optional) */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <label style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
+                        Research focus <span style={{ fontWeight: 400, color: '#6B7280' }}>(optional)</span>
+                      </label>
+                      <div style={{ fontSize: 12, color: '#4B5563' }}>
+                        Anything specific you want the report to cover.
+                      </div>
+                      <Textarea
+                        value={researchFocus}
+                        onChange={(e) => setResearchFocus(e.target.value)}
+                        rows={3}
+                      />
+                    </div>
+
+                    {/* Footer Continue -> */}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                      <button
+                        type="button"
+                        disabled={!canContinue}
+                        onClick={() => {
+                          if (!canContinue) return;
+                          const rep = addResearchReport(researchBizName.trim(), allLinks[0]);
+                          setNewResearchOpen(false);
+                          navigate(`/research/${rep.id}`);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '9px 16px',
+                          borderRadius: 9,
+                          border: 'none',
+                          backgroundColor: canContinue ? '#111827' : 'transparent',
+                          color: canContinue ? '#FFFFFF' : '#9CA3AF',
+                          fontSize: 13,
+                          fontWeight: 600,
+                          cursor: canContinue ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        <span>Continue</span>
+                        <Icon name="ArrowRight" size={14} color={canContinue ? '#FFFFFF' : '#9CA3AF'} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          );
+        })()}
 
         {/* Tab 4: Projects */}
         {detailTab === 'Projects' && (
