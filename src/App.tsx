@@ -18,6 +18,8 @@ const TimeTrackingPage = lazy(() => import('./pages/TimeTrackingPage').then((m) 
 const ClientsPage = lazy(() => import('./pages/ClientsPage').then((m) => ({ default: m.ClientsPage })));
 const LeadsPage = lazy(() => import('./pages/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 const ProposalsPage = lazy(() => import('./pages/ProposalsPage').then((m) => ({ default: m.ProposalsPage })));
+const ProposalEditorPage = lazy(() => import('./pages/ProposalEditorPage').then((m) => ({ default: m.ProposalEditorPage })));
+const ProposalClientPreviewPage = lazy(() => import('./pages/ProposalClientPreviewPage').then((m) => ({ default: m.ProposalClientPreviewPage })));
 const InvoicesPage = lazy(() => import('./pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })));
 const InvoiceEditorPage = lazy(() => import('./pages/InvoiceEditorPage').then((m) => ({ default: m.InvoiceEditorPage })));
 const PortalHomePage = lazy(() => import('./pages/PortalHomePage').then((m) => ({ default: m.PortalHomePage })));
@@ -121,6 +123,7 @@ const AppRoutes: React.FC = () => {
     <>
       <Routes>
         <Route path="/login" element={wrap('Login', <LoginPage />)} />
+        <Route path="/p/:slug/:token/proposal" element={wrap('Proposal Preview', <ProposalClientPreviewPage />)} />
         <Route
           path="*"
           element={
@@ -140,6 +143,7 @@ const AppRoutes: React.FC = () => {
                 <Route path="/leads" element={wrap('Leads', <LeadsPage />)} />
                 <Route path="/leads/archived" element={wrap('Archived Leads', <LeadsPage />)} />
                 <Route path="/proposals" element={wrap('Proposals', <ProposalsPage />)} />
+                <Route path="/proposals/:id" element={wrap('Proposal Editor', <ProposalEditorPage />)} />
                 <Route path="/proposals/archived" element={wrap('Archived Proposals', <ProposalsPage />)} />
                 <Route path="/invoices" element={wrap('Invoices', <InvoicesPage />)} />
                 <Route path="/invoices/new" element={wrap('New Invoice', <InvoiceEditorPage />)} />

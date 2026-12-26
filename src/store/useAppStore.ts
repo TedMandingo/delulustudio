@@ -17,6 +17,7 @@ import type {
   PlanTier,
   Project,
   Proposal,
+  ProposalStatus,
   ProposalTemplate,
   ResearchReport,
   Task,
@@ -28,6 +29,7 @@ import type {
   WorkspaceBranding,
 } from '../types/monodesk';
 import type { ToastItem } from '../components/ui/Toast';
+import { buildDefaultProposalPages, createDesignFromLook } from '../data/proposalLooks';
 import {
   initialActivity,
   initialAgentMessages,
@@ -91,6 +93,7 @@ interface AppState {
   timeEntries: TimeEntry[];
   proposals: Proposal[];
   proposalTemplates: ProposalTemplate[];
+  lastUsedLook: string;
   invoices: Invoice[];
   meetings: Meeting[];
   researchReports: ResearchReport[];
@@ -161,8 +164,14 @@ interface AppState {
 
   // Proposals
   addProposal: (proposal: Omit<Proposal, 'id' | 'openedCount' | 'archived'>) => Proposal;
+  updateProposal: (id: string, patch: Partial<Proposal>) => void;
+  updateProposalStatus: (id: string, status: ProposalStatus) => void;
+  duplicateProposal: (id: string) => Proposal | null;
+  archiveProposal: (id: string, archived?: boolean) => void;
+  convertProposalToProject: (id: string) => Project | null;
   saveProposalAsTemplate: (proposalId: string) => void;
-  signProposal: (id: string, signedBy: string) => void;
+  signProposal: (id: string, signedBy: string, signedEmail?: string) => void;
+  setLastUsedLook: (look: string) => void;
 
   // Invoices
   addInvoice: (invoice: Omit<Invoice, 'id' | 'archived'>) => Invoice;
@@ -260,6 +269,7 @@ export const useAppStore = create<AppState>()(
       timeEntries: initialTimeEntries,
       proposals: initialProposals,
       proposalTemplates: [],
+      lastUsedLook: 'Default',
       invoices: initialInvoices,
       meetings: initialMeetings,
       researchReports: initialResearch,
@@ -604,16 +614,106 @@ export const useAppStore = create<AppState>()(
       },
 
       addProposal: (proposalData) => {
+        const client = get().clients.find((c) => c.id === proposalData.clientId);
+        const lookId = proposalData.look ?? get().lastUsedLook ?? 'Default';
+        const today = new Date();
+        const valid = new Date(today.getTime() + 30 * 86400000);
         const prop: Proposal = {
           ...proposalData,
           id: uid('pr'),
+          look: lookId,
           openedCount: 0,
           archived: false,
+          createdAt: proposalData.createdAt ?? today.toISOString().slice(0, 10),
+          validUntil: proposalData.validUntil ?? valid.toISOString().slice(0, 10),
+          shareToken: proposalData.shareToken ?? Math.random().toString(36).slice(2, 14),
+          pricesVisible: proposalData.pricesVisible ?? true,
+          scopeIncluded: proposalData.scopeIncluded ?? [
+            'Discovery & creative direction',
+            'Responsive UI design & component library',
+            'Development, QA & launch support',
+          ],
+          scopeNotIncluded: proposalData.scopeNotIncluded ?? [
+            'Paid third-party stock licensing',
+            'Ongoing monthly hosting fees',
+          ],
+          design:
+            proposalData.design ??
+            createDesignFromLook(lookId, get().branding.brandColor, 'look'),
+          pages:
+            proposalData.pages ??
+            buildDefaultProposalPages({
+              title: proposalData.title,
+              clientName: client?.name ?? 'Client',
+              positioning: proposalData.positioning,
+              terms: proposalData.terms,
+              blank: proposalData.sourceType === 'blank',
+            }),
         };
-        set((s) => ({ proposals: [prop, ...s.proposals] }));
+        set((s) => ({
+          proposals: [prop, ...s.proposals],
+          lastUsedLook: lookId,
+        }));
         get().addToast(`Proposal ${prop.number} created`, 'success');
         return prop;
       },
+
+      updateProposal: (id, patch) => {
+        set((s) => ({
+          proposals: s.proposals.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+        }));
+      },
+
+      updateProposalStatus: (id, status) => {
+        set((s) => ({
+          proposals: s.proposals.map((p) => (p.id === id ? { ...p, status } : p)),
+        }));
+        get().addToast(`Proposal marked ${status}`, 'success');
+      },
+
+      duplicateProposal: (id) => {
+        const orig = get().proposals.find((p) => p.id === id);
+        if (!orig) return null;
+        const copy: Proposal = {
+          ...orig,
+          id: uid('pr'),
+          title: `${orig.title} (Copy)`,
+          number: `P-2026-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+          status: 'Pending',
+          openedCount: 0,
+          signedBy: undefined,
+          signedAt: undefined,
+          shareToken: Math.random().toString(36).slice(2, 14),
+        };
+        set((s) => ({ proposals: [copy, ...s.proposals] }));
+        get().addToast(`Duplicated "${orig.title}"`, 'success');
+        return copy;
+      },
+
+      archiveProposal: (id, archived = true) => {
+        set((s) => ({
+          proposals: s.proposals.map((p) => (p.id === id ? { ...p, archived } : p)),
+        }));
+        get().addToast(archived ? 'Proposal archived' : 'Proposal restored');
+      },
+
+      convertProposalToProject: (id) => {
+        const prop = get().proposals.find((p) => p.id === id);
+        if (!prop) return null;
+        const total = prop.services.reduce((sum, item) => sum + item.price, 0);
+        const proj = get().addProject({
+          clientId: prop.clientId,
+          name: prop.title,
+          status: 'Active',
+          statusColor: '#00DE48',
+          dueDate: prop.validUntil ?? '2027-02-01',
+          budget: total,
+        });
+        get().addToast(`Converted "${prop.title}" to Project`, 'success');
+        return proj;
+      },
+
+      setLastUsedLook: (look) => set({ lastUsedLook: look }),
 
       saveProposalAsTemplate: (proposalId) => {
         const prop = get().proposals.find((p) => p.id === proposalId);
@@ -631,13 +731,19 @@ export const useAppStore = create<AppState>()(
         get().addToast(`Saved "${prop.title}" to Your templates`, 'success');
       },
 
-      signProposal: (id, signedBy) => {
+      signProposal: (id, signedBy, signedEmail) => {
         const prop = get().proposals.find((p) => p.id === id);
         if (!prop) return;
         set((s) => ({
           proposals: s.proposals.map((p) =>
             p.id === id
-              ? { ...p, status: 'Signed', signedBy, signedAt: new Date().toISOString().slice(0, 10) }
+              ? {
+                  ...p,
+                  status: 'Accepted',
+                  signedBy,
+                  signedEmail,
+                  signedAt: new Date().toISOString().slice(0, 10),
+                }
               : p
           ),
         }));
@@ -647,7 +753,7 @@ export const useAppStore = create<AppState>()(
           name: prop.title,
           status: 'Active',
           statusColor: '#00DE48',
-          dueDate: '2027-02-01',
+          dueDate: prop.validUntil ?? '2027-02-01',
           budget: total,
         });
         get().addToast(`Proposal signed by ${signedBy} — Project created automatically!`, 'success');

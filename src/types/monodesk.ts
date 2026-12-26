@@ -167,13 +167,84 @@ export interface TimeEntry {
   note: string;
 }
 
-export type ProposalStatus = 'Draft' | 'Sent' | 'Opened' | 'Signed';
+export type ProposalStatus =
+  | 'Pending'
+  | 'Draft'
+  | 'Sent'
+  | 'Opened'
+  | 'Signed'
+  | 'Accepted'
+  | 'Declined';
 
 export interface ProposalServiceItem {
   id: string;
   name: string;
   description: string;
   price: number;
+  days?: number;
+}
+
+export interface ProposalBlockItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  url?: string;
+  imageUrl?: string;
+  percent?: number;
+  due?: string;
+}
+
+export interface ProposalBlock {
+  id: string;
+  type:
+    | 'title'
+    | 'text'
+    | 'key_dates'
+    | 'callout'
+    | 'pricing'
+    | 'scope'
+    | 'payment_schedule'
+    | 'case_studies'
+    | 'contact_details'
+    | 'accept_sign'
+    | 'media';
+  label?: string;
+  heading?: string;
+  subtitle?: string;
+  text?: string;
+  size?: 'Small' | 'Regular' | 'Large' | 'Extra large';
+  align?: 'Left' | 'Center' | 'Right';
+  tone?: 'Neutral' | 'Accent' | 'Muted';
+  imageUrl?: string;
+  showClientName?: boolean;
+  showDates?: boolean;
+  showIncluded?: boolean;
+  showNotIncluded?: boolean;
+  showLogo?: boolean;
+  pricingDisplay?: 'Every line item' | 'Summary';
+  items?: ProposalBlockItem[];
+}
+
+export interface ProposalPage {
+  id: string;
+  title: string;
+  type: 'cover' | 'overview' | 'pricing' | 'why_us' | 'case_studies' | 'terms' | 'next_steps' | 'custom';
+  layout: string;
+  hiddenFromClient?: boolean;
+  blocks: ProposalBlock[];
+}
+
+export interface ProposalDesignConfig {
+  showAs: 'Document' | 'Web page';
+  colourSource: 'brand' | 'look';
+  accentColor: string;
+  pageColor: string;
+  textColor: string;
+  headingFont: string;
+  bodyFont: string;
+  textSize: 'Small' | 'Regular' | 'Large' | 'Extra large';
+  spacing: 'Compact' | 'Regular' | 'Airy';
+  corners: 'Square' | 'Soft' | 'Round';
 }
 
 export interface Proposal {
@@ -190,10 +261,26 @@ export interface Proposal {
   terms: string;
   signedBy?: string;
   signedAt?: string;
+  signedEmail?: string;
   archived: boolean;
   look?: string;
   sourceType?: 'look' | 'pdf' | 'figma' | 'blank';
   sourceUrl?: string;
+  createdAt?: string;
+  validUntil?: string;
+  contactName?: string;
+  contactEmail?: string;
+  briefNotes?: string;
+  shareToken?: string;
+  scopeIncluded?: string[];
+  scopeNotIncluded?: string[];
+  pricesVisible?: boolean;
+  packagesEnabled?: boolean;
+  taxSystem?: string;
+  taxRate?: number;
+  estimateInDays?: boolean;
+  design?: ProposalDesignConfig;
+  pages?: ProposalPage[];
 }
 
 export interface ProposalTemplate {
